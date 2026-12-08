@@ -71,9 +71,17 @@ class _Settings:
                 "boundaries_file", "data/raw/geoBoundaries-IND-ADM2.geojson")
 
 
+HEADERS = {"User-Agent": "covergap/0.1 (research downloader)"}  # some hosts 403 python-urllib
+
+
+def _open(url: str, timeout: int, method: str = "GET"):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS, method=method),
+                                  timeout=timeout)
+
+
 def _size_mb(url: str) -> float | None:
     try:
-        req = urllib.request.Request(url, method="HEAD")
+        req = urllib.request.Request(url, headers=HEADERS, method="HEAD")
         with urllib.request.urlopen(req, timeout=30) as r:
             n = r.headers.get("Content-Length")
             return int(n) / 1e6 if n else None
@@ -93,14 +101,14 @@ def download(url: str, dest: Path, yes: bool = False) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     print(f"  > {dest.name} ({mb:,.0f} MB)" if mb else f"  > {dest.name}")
-    with urllib.request.urlopen(url, timeout=120) as r, tmp.open("wb") as f:
+    with _open(url, 120) as r, tmp.open("wb") as f:
         shutil.copyfileobj(r, f, length=1 << 20)
     tmp.replace(dest)
     return dest
 
 
 def get_boundaries(dest: Path) -> None:
-    with urllib.request.urlopen(GEOBOUNDARIES_API, timeout=60) as r:
+    with _open(GEOBOUNDARIES_API, 60) as r:
         meta = json.load(r)
     # simplified geometry is plenty for bbox lookup and masking
     url = meta.get("simplifiedGeometryGeoJSON") or meta["gjDownloadURL"]
@@ -131,7 +139,14 @@ def main(argv: list[str] | None = None) -> int:
     # boundaries first: --district needs them
     if "boundaries" in want or (a.district and not cfg.boundaries.exists()):
         print("geoBoundaries IND ADM2:")
-        get_boundaries(cfg.boundaries)
+        try:
+            get_boundaries(cfg.boundaries)
+        except Exception as e:
+            print(f"  x boundaries failed: {e}")
+            print("    manual: https://www.geoboundaries.org -> India, ADM2, gbOpen -> save as "
+                  f"{cfg.boundaries}")
+            if a.district:
+                return 1
 
     bbox, name = cfg.bbox, cfg.name
     if a.district:
