@@ -66,3 +66,17 @@ def test_validate_accepts_default_file():
     assert cfg.region.name == "Shimla"
     assert cfg.source_file == DEFAULT_CONFIG
     assert cfg.paths.raw_dir.is_absolute()
+
+
+# --- Stage 1: towers section (TODO #C4) -------------------------------------
+def test_towers_defaults_when_missing():
+    cfg = build_config(MIN)
+    assert cfg.towers.radio == "LTE"
+    assert cfg.towers.cluster_radius_m == 300.0
+
+
+def test_towers_from_yaml():
+    cfg = build_config({**MIN, "towers": {"n_synthetic": 12, "mcc": [404]}})
+    assert cfg.towers.n_synthetic == 12
+    assert cfg.towers.mcc == (404,)
+    assert load_config().towers.mcc == (404, 405)

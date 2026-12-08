@@ -56,6 +56,15 @@ class PlacementCfg:
 
 
 @dataclass
+class TowersCfg:
+    radio: str = "LTE"                    # OpenCelliD radio type to keep
+    mcc: tuple[int, ...] = (404, 405)     # India's mobile country codes
+    cluster_radius_m: float = 300.0       # cells closer than this form one site
+    n_synthetic: int = 40                 # synthetic fallback: number of sites
+    synthetic_min_spacing_km: float = 2.0  # synthetic fallback: min distance between sites
+
+
+@dataclass
 class PathsCfg:
     raw_dir: Path = Path("data/raw")
     processed_dir: Path = Path("data/processed")
@@ -84,6 +93,7 @@ class Config:
     grid: GridCfg = field(default_factory=GridCfg)
     radio: RadioCfg = field(default_factory=RadioCfg)
     placement: PlacementCfg = field(default_factory=PlacementCfg)
+    towers: TowersCfg = field(default_factory=TowersCfg)
     paths: PathsCfg = field(default_factory=PathsCfg)
     model: str = "terrain"  # "hata" | "terrain"
     source_file: Path | None = None  # which YAML this came from (recorded with every run)
@@ -133,6 +143,9 @@ def build_config(
     grid_cfg = GridCfg(**(raw.get("grid") or {}))
     radio_cfg = RadioCfg(**(raw.get("radio") or {}))
     placement_cfg = PlacementCfg(**(raw.get("placement") or {}))
+    # TODO(you) #C4 (~5 min): build towers_cfg from raw["towers"] the same way as the three
+    #   lines above, and pass towers=towers_cfg to Config(...) below. YAML gives `mcc` as a
+    #   list: convert it with tuple(...) when present. Test: tests/test_config.py::test_towers_*
 
     raw_paths = raw.get("paths") or {}
     paths_cfg = PathsCfg(**{k: Path(v) for k, v in raw_paths.items()}).resolve(

@@ -5,7 +5,7 @@ Region: Shimla (change with --district)
 ## Stages            budget   status   minutes   priority
 - [x] Setup           45 min   done               P0
 - [x] S0 Grid+region  2 h      done     120       P0 (region support P1)
-- [ ] S1 Data layers  2 h                        P0
+- [ ] S1 Data layers  2 h      started            P0
 - [ ] S2 Path loss    1.5 h                      P0 (Hata P1)
 - [ ] S3 Terrain      3 h                        P0
 - [ ] S4 Coverage     2.5 h                      P0
@@ -25,5 +25,7 @@ Phase 2 (calibration research): separate project after submission.
 
 - Decision: applied /check improvements in stage 0 (match_district suggests real names; to_index reuses xy_to_index; to_lonlat accepts lists); Claude wrote Grid.bbox_mask on request.
 - Note: the --district Shimla bbox (whole district, ~126 x 106 km) needs 6 DEM tiles; config.yaml keeps the ~60 x 60 km bbox (4 tiles, already downloaded).
+- Decision: 100 m WorldPop population (531 MB, approved); synthetic towers for now. REMINDER before S6-S8: get OpenCelliD 404/405.csv.gz into data/raw/towers and rerun s01/s02.
+- Decision: all layers live on the BUFFERED grid (study bbox + max_radius_km, EPSG from the study centre); results are reported inside the study box via Grid.bbox_mask. Added data/layers.py (save/load + grid.json) and a towers: config section (TowersCfg), because later stages need them.
 ## Findings (one line per experiment)
 ## Future work

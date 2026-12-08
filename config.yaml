@@ -27,3 +27,9 @@ paths:
   processed_dir: data/processed
   figures_dir: reports/figures
   boundaries_file: data/raw/geoBoundaries-IND-ADM2.geojson
+towers:
+  radio: LTE                            # OpenCelliD radio type to keep
+  mcc: [404, 405]                       # India
+  cluster_radius_m: 300                 # cells within 300 m -> one site
+  n_synthetic: 40                       # fallback when OpenCelliD files are missing
+  synthetic_min_spacing_km: 2
