@@ -4,7 +4,7 @@ Region: Shimla (change with --district)
 
 ## Stages            budget   status   minutes   priority
 - [x] Setup           45 min   done               P0
-- [ ] S0 Grid+region  2 h                        P0 (region support P1)
+- [ ] S0 Grid+region  2 h      43/44    ?        P0 (region support P1)  open: Grid.bbox_mask
 - [ ] S1 Data layers  2 h                        P0
 - [ ] S2 Path loss    1.5 h                      P0 (Hata P1)
 - [ ] S3 Terrain      3 h                        P0

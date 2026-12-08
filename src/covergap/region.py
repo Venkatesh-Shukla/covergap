@@ -1,6 +1,7 @@
 """Any-region support: UTM zone, buffered bbox, DEM tile names, --district lookup.
 
-Stage 0. All logic is TODO(you); `# claude:` marks file I/O, URLs and printing only.
+Everything that depends on WHERE the study area is lives here, so the rest of the
+package works for any Indian district without hard-coded zones or tiles.
 """
 
 from __future__ import annotations
@@ -15,132 +16,101 @@ KM_PER_DEG_LAT = 111.32  # mean km per degree of latitude (good to ~0.5% across 
 COPERNICUS_BUCKET = "https://copernicus-dem-30m.s3.amazonaws.com"
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #1  (~15 min)
-# ---------------------------------------------------------------------------
 def utm_epsg(lon: float, lat: float) -> int:
     """EPSG code of the WGS84 / UTM zone that contains (lon, lat).
 
+    UTM zones are 6 degrees wide starting at -180, so zone = int((lon + 180) / 6) + 1;
+    northern-hemisphere codes are 32600 + zone. A point exactly on a zone line belongs
+    to the zone to its east (78.0 E -> zone 44).
+
     Args:
         lon: longitude in degrees (east positive).
-        lat: latitude in degrees. All of India is north of the equator,
-             so the result is always a 326xx code. Raise ValueError for lat < 0
-             rather than silently returning a wrong northern-hemisphere code.
+        lat: latitude in degrees; must be >= 0 (all of India is north of the equator).
 
     Returns:
-        int, e.g. 32643 for Shimla.
+        EPSG code, e.g. 32643 for Shimla (zone 43) and 32646 for Guwahati (zone 46).
 
-    # TODO(you):
-    #   zone = int((lon + 180) / 6) + 1          (zones are 6 deg wide, zone 1 starts at -180)
-    #   epsg = 32600 + zone                      (326xx = north, 327xx = south)
-    # Worked examples the tests check:
-    #   utm_epsg(77.17, 31.10) -> 32643   (Shimla, zone 43)
-    #   utm_epsg(91.70, 26.10) -> 32646   (Guwahati, zone 46)
-    #   utm_epsg(72.88, 19.07) -> 32643   (Mumbai, zone 43)
-    #   utm_epsg(88.36, 22.57) -> 32645   (Kolkata, zone 45)
+    Raises:
+        ValueError: lat < 0, where a 326xx code would be silently wrong.
     """
-    raise NotImplementedError("TODO(you): utm_epsg")
+    if lat < 0:
+        raise ValueError(f"lat {lat} < 0: India is north of the equator")
+    zone = int((lon + 180) / 6) + 1
+    return 32600 + zone
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #1b  (~10 min)
-# ---------------------------------------------------------------------------
 def bbox_center(bbox: BBox) -> tuple[float, float]:
-    """(lon, lat) of the bbox centre.
-
-    # TODO(you): midpoint of lon_min/lon_max and of lat_min/lat_max.
-    # Worked example: (76.85, 30.85, 77.50, 31.40) -> (77.175, 31.125)
-    """
-    raise NotImplementedError("TODO(you): bbox_center")
+    """(lon, lat) midpoint of a bbox, e.g. (76.85, 30.85, 77.50, 31.40) -> (77.175, 31.125)."""
+    lon_min, lat_min, lon_max, lat_max = bbox
+    return ((lon_min + lon_max) / 2, (lat_min + lat_max) / 2)
 
 
 def region_epsg(bbox: BBox, crs: str = "auto") -> int:
-    """EPSG for a region: UTM zone of the bbox centre, unless crs names one explicitly.
+    """EPSG code to use for a region.
 
-    # TODO(you):
-    #   crs "auto" (any case) -> utm_epsg(*bbox_center(bbox))
-    #   crs "EPSG:32644" or "epsg:32644" -> 32644 (the int after the colon)
-    # Guardrail (CLAUDE.md 8): never hard-code an EPSG anywhere else; always go through here.
+    "auto" (any case) picks the UTM zone of the bbox centre; "EPSG:nnnnn" (any case)
+    returns nnnnn. This is the only place an EPSG code is chosen (CLAUDE.md section 8).
+
+    Raises:
+        ValueError: crs is neither "auto" nor "EPSG:nnnnn".
     """
-    raise NotImplementedError("TODO(you): region_epsg")
+    if crs.lower() == "auto":
+        return utm_epsg(*bbox_center(bbox))
+    if crs.lower().startswith("epsg:"):
+        return int(crs.split(":")[1])
+    raise ValueError(f"Unknown crs {crs!r}: must be 'auto' or 'EPSG:nnnnn'")
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #2  (~20 min)
-# ---------------------------------------------------------------------------
 def buffered_bbox(bbox: BBox, km: float) -> BBox:
     """Grow a lon/lat bbox by `km` kilometres on every side.
 
     Used so that towers and terrain just outside the study area still count
-    (edge-effect guardrail, CLAUDE.md section 8).
+    (edge-effect guardrail, CLAUDE.md section 8). Latitude grows by km / 111.32 degrees.
+    A degree of longitude shrinks with cos(latitude), so the longitude buffer uses the
+    latitude furthest from the equator, which keeps it at least `km` everywhere in the box.
 
     Args:
         bbox: (lon_min, lat_min, lon_max, lat_max) in degrees.
         km:   buffer distance in km (config radio.max_radius_km, 15 by default).
 
     Returns:
-        (lon_min, lat_min, lon_max, lat_max) in degrees, strictly larger.
-
-    # TODO(you):
-    #   dlat_deg = km / KM_PER_DEG_LAT
-    #   A degree of longitude shrinks with latitude: km_per_deg_lon = KM_PER_DEG_LAT * cos(lat).
-    #   Use the latitude FURTHEST from the equator in the bbox (max |lat|), so the
-    #   buffer is never too small anywhere in the box.
-    #   dlon_deg = km / (KM_PER_DEG_LAT * cos(radians(that_lat)))
-    #   Subtract from the mins, add to the maxes.
-    # Worked example (the test checks to 1e-6):
-    #   buffered_bbox((76.85, 30.85, 77.50, 31.40), 15)
-    #     dlat = 0.134747, dlon = 0.157866 (cos 31.40 deg = 0.85358)
-    #     -> (76.692134, 30.715253, 77.657866, 31.534747)
+        The grown (lon_min, lat_min, lon_max, lat_max) in degrees. For Shimla
+        (76.85, 30.85, 77.50, 31.40) with 15 km -> (76.692, 30.715, 77.658, 31.535).
     """
-    raise NotImplementedError("TODO(you): buffered_bbox")
+    min_lon, min_lat, max_lon, max_lat = bbox
+    dlat_deg = km / KM_PER_DEG_LAT
+    max_abs_lat = max(abs(min_lat), abs(max_lat))
+    dlon_deg = km / (KM_PER_DEG_LAT * math.cos(math.radians(max_abs_lat)))
+    return (min_lon - dlon_deg, min_lat - dlat_deg, max_lon + dlon_deg, max_lat + dlat_deg)
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #3  (~20 min)
-# ---------------------------------------------------------------------------
 def dem_tiles(bbox: BBox) -> list[str]:
-    """Names of the 1 x 1 degree Copernicus GLO-30 tiles that cover `bbox`.
+    """Sorted names of the 1 x 1 degree Copernicus GLO-30 tiles that cover `bbox`.
 
-    Pass the BUFFERED bbox. A tile is named after its south-west corner:
-        Copernicus_DSM_COG_10_N31_00_E077_00_DEM   covers lat 31..32, lon 77..78
-
-    Args:
-        bbox: (lon_min, lat_min, lon_max, lat_max) in degrees, northern/eastern hemisphere.
-
-    Returns:
-        Sorted list of tile names (use tile_name() below to format each one).
-
-    # TODO(you):
-    #   lats = range(floor(lat_min), ceil(lat_max))     # ceil, not floor+1: a box ending
-    #   lons = range(floor(lon_min), ceil(lon_max))     # exactly on 32.0 must NOT add N32
-    #   one tile per (lat, lon) pair -> tile_name(lat, lon)
-    # Worked examples:
-    #   Shimla buffered (76.69, 30.72, 77.66, 31.53) -> 4 tiles:
-    #     N30_E076, N30_E077, N31_E076, N31_E077
-    #   (77.2, 30.2, 77.8, 30.8)  -> 1 tile  (N30_E077)
-    #   (76.5, 30.5, 78.0, 31.0)  -> 2 tiles (N30_E076, N30_E077)   <- integer edges
+    Pass the BUFFERED bbox. Tiles are named after their south-west corner and the
+    ranges run floor(min)..ceil(max)-1, so a box ending exactly on a whole degree does
+    not pull in an extra tile. The buffered Shimla box gives 4 tiles:
+    N30/N31 x E076/E077.
     """
-    raise NotImplementedError("TODO(you): dem_tiles")
+    lon_min, lat_min, lon_max, lat_max = bbox
+    lats = range(math.floor(lat_min), math.ceil(lat_max))
+    lons = range(math.floor(lon_min), math.ceil(lon_max))
+    return sorted(tile_name(lat, lon) for lat in lats for lon in lons)
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #3b  (~5 min)
-# ---------------------------------------------------------------------------
 def tile_name(lat_sw: int, lon_sw: int) -> str:
-    """Copernicus GLO-30 tile name for the tile whose SW corner is (lat_sw, lon_sw).
+    """Copernicus GLO-30 tile name for the tile whose south-west corner is (lat_sw, lon_sw).
 
-    # TODO(you): an f-string with zero padding: latitude 2 digits, longitude 3 digits,
-    #   "N"/"S" and "E"/"W" from the sign, abs() of the number.
-    # Worked examples:
-    #   tile_name(31, 77) -> "Copernicus_DSM_COG_10_N31_00_E077_00_DEM"
-    #   tile_name(8, 76)  -> "Copernicus_DSM_COG_10_N08_00_E076_00_DEM"
+    Latitude is zero-padded to 2 digits and longitude to 3, with N/S and E/W from the
+    sign: tile_name(31, 77) -> "Copernicus_DSM_COG_10_N31_00_E077_00_DEM".
     """
-    raise NotImplementedError("TODO(you): tile_name")
+    ns = "N" if lat_sw >= 0 else "S"
+    ew = "E" if lon_sw >= 0 else "W"
+    return f"Copernicus_DSM_COG_10_{ns}{abs(lat_sw):02d}_00_{ew}{abs(lon_sw):03d}_00_DEM"
 
 
 def tile_url(name: str) -> str:
-    """Public AWS Open Data URL of a Copernicus tile (no login).  # claude:"""
+    """Public AWS Open Data URL of a Copernicus tile (no login)."""
     return f"{COPERNICUS_BUCKET}/{name}/{name}.tif"
 
 
@@ -148,66 +118,66 @@ def tile_url(name: str) -> str:
 # --district lookup (P1, first item on the cut list)
 # ---------------------------------------------------------------------------
 def read_boundaries(boundaries_file: str | Path):
-    """geoBoundaries ADM2 file -> GeoDataFrame in EPSG:4326.  # claude: file I/O only"""
+    """geoBoundaries ADM2 file -> GeoDataFrame in EPSG:4326."""
     import geopandas as gpd
 
     return gpd.read_file(boundaries_file).to_crs(4326)
 
 
-# TODO(you) #7  (~20 min)
 def norm_name(s: str) -> str:
-    """Normalise a district name for matching.
+    """Lower-case a district name and keep only letters and digits, for matching.
 
-    # TODO(you): lower-case and keep only alphanumeric characters (str.isalnum).
-    # Worked examples:
-    #   norm_name("Leh (Ladakh)")       -> "lehladakh"
-    #   norm_name("  Sri Potti-Sriramulu Nellore") -> "sripottisriramulunellore"
+    "Leh (Ladakh)" -> "lehladakh", so case, spaces and punctuation never block a match.
     """
-    raise NotImplementedError("TODO(you): norm_name")
+    value = ""
+    for char in s:
+        if char.isalnum():
+            value += char.lower()
+    return value
 
 
 def match_district(gdf, name: str):
-    """The single row of `gdf` whose shapeName matches `name` (via norm_name).
+    """The single row of `gdf` whose shapeName matches `name` after norm_name().
 
     Args:
         gdf:  GeoDataFrame with a "shapeName" column (geoBoundaries ADM2).
         name: district name as the user typed it.
+
     Returns:
         A GeoDataFrame with exactly one row.
-    Raises:
-        KeyError when there is no match. Include up to 5 close names in the
-            message: difflib.get_close_matches(name, all_names, n=5).
-        KeyError when there are 2+ matches (e.g. "Bilaspur" exists in Himachal
-            Pradesh AND Chhattisgarh). Never merge them: the user must pass a bbox.
 
-    # TODO(you):
-    #   keys = gdf["shapeName"].astype(str).map(norm_name)
-    #   hits = gdf[keys == norm_name(name)]
-    #   0 hits -> KeyError with close matches; >1 -> KeyError "ambiguous"; else return hits
+    Raises:
+        KeyError: no match (the message lists up to 5 close names), or 2+ matches,
+            e.g. "Bilaspur" in Himachal Pradesh and Chhattisgarh. Matches are never
+            merged; the user must pass a bbox instead.
     """
-    raise NotImplementedError("TODO(you): match_district")
+    import difflib
+    keys = gdf["shapeName"].astype(str).map(norm_name)
+    hits = gdf[keys == norm_name(name)]
+    if len(hits) == 0:
+        all_names = gdf["shapeName"].astype(str).map(norm_name).tolist()
+        close_matches = difflib.get_close_matches(norm_name(name), all_names, n=5)
+        raise KeyError(f"No match for district {name!r}. Close matches: {close_matches}")
+    elif len(hits) > 1:
+        raise KeyError(f"Ambiguous match for district {name!r}: multiple entries found.")
+    else:
+        return hits
 
 
 def district_bbox(name: str, boundaries_file: str | Path) -> BBox:
-    """(lon_min, lat_min, lon_max, lat_max) of a district, as 4 Python floats.
-
-    # TODO(you): row = match_district(read_boundaries(boundaries_file), name)
-    #   row.total_bounds gives a numpy array [minx, miny, maxx, maxy]: convert to a
-    #   tuple of float (not np.float64, so it prints and serialises cleanly).
-    """
-    raise NotImplementedError("TODO(you): district_bbox")
+    """(lon_min, lat_min, lon_max, lat_max) of a district, as 4 plain Python floats."""
+    row = match_district(read_boundaries(boundaries_file), name)
+    return tuple(float(x) for x in row.total_bounds)
 
 
 def district_polygon(name: str, boundaries_file: str | Path):
-    """Shapely geometry of the district (for masking maps in Stage 7).
-
-    # TODO(you): one line, reusing match_district: the .geometry of its only row.
-    """
-    raise NotImplementedError("TODO(you): district_polygon")
+    """Shapely geometry of a district (for masking maps in Stage 7)."""
+    row = match_district(read_boundaries(boundaries_file), name)
+    return row.geometry.iloc[0]
 
 
 def _km_wide(bbox: BBox) -> tuple[float, float]:
-    """Approximate (width_km, height_km) of a bbox, for printing.  # claude:"""
+    """Approximate (width_km, height_km) of a bbox, for printing."""
     lon_min, lat_min, lon_max, lat_max = bbox
     lat_c = (lat_min + lat_max) / 2
     return ((lon_max - lon_min) * KM_PER_DEG_LAT * math.cos(math.radians(lat_c)),

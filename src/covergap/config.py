@@ -1,8 +1,9 @@
 """Load config.yaml into typed dataclasses.
 
-Stage 0. The dataclasses and the YAML read are `# claude:`; resolve, build_config and
-validate_config are TODO(you). Stage 6 adds load_params(region), which wraps this and
-prefers params/<region>.yaml when it exists (the Phase 2 hook).
+load_config() reads the YAML, build_config() turns the dict into a Config with defaults
+for every missing section, and validate_config() rejects values that would give silent
+nonsense later. Stage 6 adds load_params(region), which wraps this and prefers
+params/<region>.yaml when it exists (the Phase 2 hook).
 """
 
 from __future__ import annotations
@@ -61,20 +62,20 @@ class PathsCfg:
     figures_dir: Path = Path("reports/figures")
     boundaries_file: Path = Path("data/raw/geoBoundaries-IND-ADM2.geojson")
 
-    # -----------------------------------------------------------------------
-    # TODO(you) #C1  (~5 min)
-    # -----------------------------------------------------------------------
     def resolve(self, root: Path) -> PathsCfg:
-        """Return a NEW PathsCfg with every relative path anchored at `root`.
+        """Return a new PathsCfg with every relative path anchored at `root`.
 
-        # TODO(you):
-        #   For each field (asdict(self).items() gives name -> value):
-        #     keep it if Path(value).is_absolute(), else root / value
-        #   Return PathsCfg(**those). Do not mutate self.
-        # Worked example: root=Path("C:/proj"), raw_dir=Path("data/raw")
-        #   -> raw_dir == Path("C:/proj/data/raw"); an absolute path stays unchanged.
+        Absolute paths are kept as they are, and `self` is not changed.
+        Example: root "C:/proj", raw_dir "data/raw" -> raw_dir "C:/proj/data/raw".
         """
-        raise NotImplementedError("TODO(you): PathsCfg.resolve")
+        resolved = {}
+        for name, value in asdict(self).items():
+            if Path(value).is_absolute():
+                resolved[name] = Path(value)
+            else:
+                resolved[name] = Path(root) / Path(value)
+
+        return PathsCfg(**resolved)
 
 
 @dataclass
@@ -93,55 +94,95 @@ class Config:
         return d
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #C2  (~20 min)
-# ---------------------------------------------------------------------------
-def build_config(raw: dict[str, Any], source: Path | None = None,
-                 root: Path = PROJECT_ROOT) -> Config:
+def build_config(
+    raw: dict[str, Any], source: Path | None = None, root: Path = PROJECT_ROOT
+) -> Config:
     """Turn the parsed YAML dict into a validated Config.
 
+    Only `region` (with `name` and `bbox`) is required. Missing or empty sections
+    (grid, radio, placement, paths) fall back to the dataclass defaults; unknown keys
+    raise TypeError so typos in config.yaml fail loudly. The bbox becomes a tuple of
+    4 floats, paths are anchored at `root`, and the result is checked with
+    validate_config() before it is returned.
+
     Args:
-        raw:    dict from yaml.safe_load(config.yaml). Only `region` (with `name`
-                and `bbox`) is required; every other section may be missing and
-                then falls back to the dataclass defaults.
+        raw:    dict from yaml.safe_load(config.yaml).
         source: the YAML file it came from (stored in Config.source_file).
         root:   folder that relative paths are anchored to.
 
-    # TODO(you):
-    #   1. region: RegionCfg(name, bbox as a tuple of 4 floats, district (may be absent),
-    #      crs (default "auto")). A missing region/name/bbox -> KeyError is fine.
-    #   2. grid / radio / placement: XxxCfg(**raw.get("xxx", {}))  -> unknown keys
-    #      raise TypeError, which is what we want (typos in config.yaml fail loudly).
-    #   3. paths: PathsCfg with every value wrapped in Path(...), then .resolve(root).
-    #   4. model: raw.get("model", "terrain"); source_file=source.
-    #   5. call validate_config(cfg) and return cfg.
-    # Worked example: build_config({"region": {"name": "X", "bbox": [77, 30, 77.5, 30.5]}})
-    #   -> cfg.radio.freq_mhz == 900.0, cfg.model == "terrain", cfg.region.crs == "auto",
-    #      cfg.region.bbox == (77.0, 30.0, 77.5, 30.5)  (a tuple, not a list)
+    Raises:
+        KeyError: region, name or bbox missing.
+        TypeError: an unknown key in grid / radio / placement / paths.
+        ValueError: from validate_config().
     """
-    raise NotImplementedError("TODO(you): build_config")
+    reg = raw["region"]
+    if not reg:
+        raise KeyError("region")
+    if reg["name"] is None:
+        raise KeyError("name")
+    if reg["bbox"] is None:
+        raise KeyError("bbox")
+
+    region_cfg = RegionCfg(
+        name=reg["name"],
+        bbox=tuple(float(x) for x in reg["bbox"]),
+        district=reg.get("district"),
+        crs=reg.get("crs", "auto"),
+    )
+
+    grid_cfg = GridCfg(**(raw.get("grid") or {}))
+    radio_cfg = RadioCfg(**(raw.get("radio") or {}))
+    placement_cfg = PlacementCfg(**(raw.get("placement") or {}))
+
+    raw_paths = raw.get("paths") or {}
+    paths_cfg = PathsCfg(**{k: Path(v) for k, v in raw_paths.items()}).resolve(
+        root
+    )
+
+    cfg = Config(
+        region=region_cfg,
+        grid=grid_cfg,
+        radio=radio_cfg,
+        placement=placement_cfg,
+        paths=paths_cfg,
+        model=raw.get("model", "terrain"),
+        source_file=source,
+    )
+    validate_config(cfg)
+    return cfg
 
 
-# ---------------------------------------------------------------------------
-# TODO(you) #C3  (~10 min)
-# ---------------------------------------------------------------------------
 def validate_config(cfg: Config) -> None:
-    """Raise ValueError on a config that would give silent nonsense later.
+    """Raise ValueError, naming the field, for a config that would give silent nonsense.
 
-    # TODO(you): raise ValueError (with a message naming the field) when
-    #   - bbox is not ordered: need lon_min < lon_max and lat_min < lat_max
-    #   - bbox is outside India's rough extent: every lon in [60, 100], every lat in [0, 40]
-    #     (this also catches lat/lon swapped: (30.8, 76.8, ...) fails)
-    #   - model not in {"hata", "terrain"}
-    #   - grid.resolution_m <= 0, or radio.max_radius_km <= 0
-    #   - placement.budget_towers < 1
-    # Return None when everything is fine.
+    Checks that the bbox is ordered (lon_min < lon_max, lat_min < lat_max) and lies inside
+    India's rough extent (lon 60-100, lat 0-40, which also catches swapped lat/lon), that
+    model is "hata" or "terrain", that grid.resolution_m and radio.max_radius_km are
+    positive, and that placement.budget_towers is at least 1. Returns None when valid.
     """
-    raise NotImplementedError("TODO(you): validate_config")
+    bbox = cfg.region.bbox
+    min_lon, min_lat, max_lon, max_lat = bbox
+
+    if not (min_lon < max_lon and min_lat < max_lat):
+        raise ValueError(f"Invalid bbox ordering: {bbox}")
+    if not (60 <= min_lon <= max_lon <= 100):
+        raise ValueError(f"Longitude out of bounds: {bbox}")
+    if not (0 <= min_lat <= max_lat <= 40):
+        raise ValueError(f"Latitude out of bounds: {bbox}")
+    if cfg.model not in {"hata", "terrain"}:
+        raise ValueError(f"Invalid model: {cfg.model}")
+    if cfg.grid.resolution_m <= 0:
+        raise ValueError(f"grid.resolution_m must be positive: {cfg.grid.resolution_m}")
+    if cfg.radio.max_radius_km <= 0:
+        raise ValueError(f"Radio max_radius_km must be positive: {cfg.radio.max_radius_km}")
+    if cfg.placement.budget_towers < 1:
+        raise ValueError(f"Placement budget_towers must be at least 1: {cfg.placement.budget_towers}")
+
+    return None
 
 
 def load_config(path: str | Path = DEFAULT_CONFIG) -> Config:
-    """Read a YAML config file into a Config.  # claude: file I/O only"""
+    """Read a YAML config file into a validated Config."""
     path = Path(path)
     with path.open(encoding="utf-8") as f:
         raw = yaml.safe_load(f)
@@ -149,6 +190,6 @@ def load_config(path: str | Path = DEFAULT_CONFIG) -> Config:
 
 
 def read_raw(path: str | Path = DEFAULT_CONFIG) -> dict[str, Any]:
-    """Raw YAML dict, no validation.  # claude: used by scripts while build_config is TODO"""
+    """Raw YAML dict, no validation (used by scripts that only need a few fields)."""
     with Path(path).open(encoding="utf-8") as f:
         return yaml.safe_load(f)
