@@ -155,8 +155,8 @@ def match_district(gdf, name: str):
     keys = gdf["shapeName"].astype(str).map(norm_name)
     hits = gdf[keys == norm_name(name)]
     if len(hits) == 0:
-        all_names = gdf["shapeName"].astype(str).map(norm_name).tolist()
-        close_matches = difflib.get_close_matches(norm_name(name), all_names, n=5)
+        all_names = gdf["shapeName"].astype(str).tolist()
+        close_matches = difflib.get_close_matches(name, all_names, n=5)
         raise KeyError(f"No match for district {name!r}. Close matches: {close_matches}")
     elif len(hits) > 1:
         raise KeyError(f"Ambiguous match for district {name!r}: multiple entries found.")

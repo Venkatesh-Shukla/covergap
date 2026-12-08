@@ -4,7 +4,7 @@ Region: Shimla (change with --district)
 
 ## Stages            budget   status   minutes   priority
 - [x] Setup           45 min   done               P0
-- [ ] S0 Grid+region  2 h      43/44    ?        P0 (region support P1)  open: Grid.bbox_mask
+- [x] S0 Grid+region  2 h      done     120       P0 (region support P1)
 - [ ] S1 Data layers  2 h                        P0
 - [ ] S2 Path loss    1.5 h                      P0 (Hata P1)
 - [ ] S3 Terrain      3 h                        P0
@@ -23,5 +23,7 @@ Phase 2 (calibration research): separate project after submission.
 - Decision: added src/covergap/region.py (listed in Stage 0 but missing from the plan's file tree).
 - Decision: Venkatesh writes all logic (config parsing/validation, district lookup, grid helpers included); Claude writes only I/O, plotting, CLI glue and tests, because he asked for maximum hands-on work. CLAUDE.md section 4 updated so every stage follows it.
 
+- Decision: applied /check improvements in stage 0 (match_district suggests real names; to_index reuses xy_to_index; to_lonlat accepts lists); Claude wrote Grid.bbox_mask on request.
+- Note: the --district Shimla bbox (whole district, ~126 x 106 km) needs 6 DEM tiles; config.yaml keeps the ~60 x 60 km bbox (4 tiles, already downloaded).
 ## Findings (one line per experiment)
 ## Future work

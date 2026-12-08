@@ -86,10 +86,7 @@ class Grid:
             (i, j) int64 arrays (0-d for scalar input). Points outside the grid give
             indices outside [0, ny) x [0, nx); check them with in_bounds().
         """
-        x, y = self._to_utm.transform(lon, lat)
-        j = np.floor((x - self.x_min) / self.res_m).astype(np.int64)
-        i = np.floor((self.y_max - y) / self.res_m).astype(np.int64)
-        return i, j
+        return self.xy_to_index(*self._to_utm.transform(lon, lat))
 
     def to_lonlat(self, i, j) -> tuple[np.ndarray, np.ndarray]:
         """lon/lat of the CENTRE of cell (i, j). Vectorised.
@@ -97,8 +94,8 @@ class Grid:
         The inverse of to_index up to half a cell: to_lonlat(*to_index(lon, lat)) lies
         within res/2 of (lon, lat) in both x and y.
         """
-        x = self.x_min + (j + 0.5) * self.res_m
-        y = self.y_max - (i + 0.5) * self.res_m
+        x = self.x_min + (np.asarray(j) + 0.5) * self.res_m
+        y = self.y_max - (np.asarray(i) + 0.5) * self.res_m
         return self._to_lonlat.transform(x, y)
 
     @classmethod
@@ -154,19 +151,17 @@ class Grid:
         i = np.floor((self.y_max - y) / self.res_m).astype(np.int64)
         return i, j
 
-    # -----------------------------------------------------------------------
-    # TODO(you) #8  (last open TODO of Stage 0)
-    # -----------------------------------------------------------------------
     def bbox_mask(self, bbox: BBox) -> np.ndarray:
-        """Boolean (ny, nx) mask of cells whose CENTRE lies inside a lon/lat bbox.
+        """Boolean (ny, nx) mask of cells whose CENTRE lies inside a lon/lat bbox (edges inclusive).
 
+        Cell centres are projected back to lon/lat and compared with the bbox edges.
         Use it to report results only inside the original (unbuffered) bbox
         (edge-effect guardrail, CLAUDE.md 8).
-
-        # TODO(you): cell_centers() -> back to lon/lat with self._to_lonlat ->
-        #   compare against the 4 bbox edges (inclusive).
         """
-        raise NotImplementedError("TODO(you): bbox_mask")
+        X, Y = self.cell_centers()
+        lon, lat = self._to_lonlat.transform(X, Y)
+        lon_min, lat_min, lon_max, lat_max = bbox
+        return (lon >= lon_min) & (lon <= lon_max) & (lat >= lat_min) & (lat <= lat_max)
 
     def __repr__(self) -> str:
         return (f"Grid(EPSG:{self.epsg}, {self.ny}x{self.nx} cells @ {self.res_m:g} m, "
