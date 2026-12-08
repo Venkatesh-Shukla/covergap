@@ -1,0 +1,29 @@
+region:
+  name: Shimla
+  district: Shimla                      # optional: if set, bbox comes from geoBoundaries ADM2
+  bbox: [76.85, 30.85, 77.50, 31.40]   # lon_min, lat_min, lon_max, lat_max (~60 x 60 km)
+  crs: auto                             # UTM zone picked from the bbox centre (43N for Shimla)
+grid:
+  resolution_m: 200                     # 100 for the final map only
+radio:
+  freq_mhz: 900                         # rural 4G coverage band
+  tx_power_dbm: 43
+  tx_gain_dbi: 17
+  cable_loss_db: 3
+  rx_gain_dbi: 0
+  tower_height_m: 30
+  rx_height_m: 1.5
+  clutter_loss_db: 10
+  threshold_dbm: -100                   # covered if received power >= this
+  max_radius_km: 15                     # also the buffer around the bbox for DEM and towers
+model: terrain                          # hata | terrain
+placement:
+  n_candidates: 400
+  budget_towers: 15
+  min_spacing_km: 3
+  seed: 42
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  figures_dir: reports/figures
+  boundaries_file: data/raw/geoBoundaries-IND-ADM2.geojson
