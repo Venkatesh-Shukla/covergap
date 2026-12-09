@@ -19,6 +19,17 @@ from covergap.pipeline import Scenario
 from covergap.viz.maps import coverage_map
 
 st.set_page_config(page_title="CoverGap", layout="wide")
+st.markdown(
+    """<style>
+    section[data-testid="stSidebar"] {width: 230px !important; min-width: 230px !important;}
+    section[data-testid="stSidebar"] > div {padding-top: 1.2rem;}
+    .block-container {padding-top: 3.2rem; padding-left: 1.6rem; padding-right: 1.6rem;}
+    div[data-testid="stMetricValue"] {font-size: 1.5rem;}
+    div[data-testid="stMetricLabel"] p {font-size: 0.78rem;}
+    .sites-title {font-size: 0.95rem; font-weight: 600; margin: 0 0 0.3rem 0;}
+    </style>""",
+    unsafe_allow_html=True,
+)
 
 
 @st.cache_resource
@@ -62,24 +73,31 @@ st.caption(
     "Model comparisons, not measured coverage."
 )
 
-left, right = st.columns([3, 1])
+left, right = st.columns([5, 1.25], gap="small")
 with left:
     st_folium(
         coverage_map(sc, df, title=f"{region}: {len(picks)} new sites ({model} plan)"),
-        height=640,
+        height=620,
         use_container_width=True,
+        returned_objects=[],
     )
 with right:
-    st.subheader("Proposed sites")
+    st.markdown('<p class="sites-title">Proposed sites</p>', unsafe_allow_html=True)
     st.dataframe(
         pd.DataFrame(
             {
                 "#": df["rank"],
-                "lat": df.lat.round(4),
-                "lon": df.lon.round(4),
-                "elev m": df.elev_m.round(0),
-                "+people": df.new_people.round(0),
+                "+people": (df.new_people / 1000).round(1),
+                "lat": df.lat.round(3),
+                "lon": df.lon.round(3),
             }
         ),
         hide_index=True,
+        height=min(620, 35 * (len(df) + 1) + 3),
+        column_config={
+            "#": st.column_config.NumberColumn(width=28),
+            "+people": st.column_config.NumberColumn("+k ppl", width=52, format="%.1f"),
+            "lat": st.column_config.NumberColumn(width=56, format="%.3f"),
+            "lon": st.column_config.NumberColumn(width=56, format="%.3f"),
+        },
     )

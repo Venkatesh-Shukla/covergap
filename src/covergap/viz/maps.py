@@ -85,23 +85,40 @@ def coverage_map(sc, picks_df=None, title: str = ""):  # claude: Folium UI
     if picks_df is not None and len(picks_df):
         fg = folium.FeatureGroup(name="proposed sites (greedy)", show=True)
         for p in picks_df.itertuples():
-            folium.CircleMarker([p.lat, p.lon], radius=9, color="white", weight=2, fill=True,
-                                fill_color="#257de0", fill_opacity=1.0,
-                                tooltip=(f"#{p.rank}: +{p.new_people:,.0f} people "
-                                         f"(total {p.cum_people:,.0f}), {p.elev_m:.0f} m")).add_to(fg)
-            folium.Marker([p.lat, p.lon], icon=folium.DivIcon(
-                html=f'<div style="font:bold 10px sans-serif;color:white;margin:-7px 0 0 -4px">{p.rank}</div>'
-            )).add_to(fg)
+            badge = ('<div style="width:20px;height:20px;border-radius:50%;background:#257de0;'
+                     'border:2px solid white;box-shadow:0 1px 3px rgba(0,0,0,0.4);color:white;'
+                     'font:600 10px/20px -apple-system,Segoe UI,Roboto,sans-serif;text-align:center">'
+                     f'{p.rank}</div>')
+            folium.Marker([p.lat, p.lon], icon=folium.DivIcon(html=badge, icon_size=(24, 24),
+                                                              icon_anchor=(12, 12)),
+                          tooltip=(f"#{p.rank}: +{p.new_people:,.0f} people "
+                                   f"(total {p.cum_people:,.0f}), {p.elev_m:.0f} m")).add_to(fg)
         fg.add_to(m)
 
-    legend = "".join(f'<div><span style="background:{c};width:12px;height:12px;display:inline-block;'
-                     f'margin-right:6px"></span>{t}</div>' for _, c, t in RSRP_BINS)
-    legend += ('<div><span style="background:#f47230;width:12px;height:12px;display:inline-block;'
-               'margin-right:6px"></span>people without usable signal</div>')
-    m.get_root().html.add_child(folium.Element(
-        f'<div style="position:fixed;bottom:24px;left:12px;z-index:9999;background:white;padding:8px 10px;'
-        f'font:12px sans-serif;border:1px solid #ccc;border-radius:4px"><b>{title}</b>{legend}'
-        f'<div style="color:#666;margin-top:4px">RSRP threshold {thr:g} dBm. Predictions, not measurements.'
-        f'</div></div>'))
-    folium.LayerControl(collapsed=False).add_to(m)
+    m.get_root().html.add_child(folium.Element(legend_html(title, thr)))
+    # collapsed: an icon in the top-right corner that opens the layer list on hover
+    folium.LayerControl(collapsed=True, position="topright").add_to(m)
     return m
+
+
+def legend_html(title: str, thr: float) -> str:
+    """Compact legend, bottom-right (the scale bar is bottom-left). Every colour is set
+    explicitly so a dark page theme cannot turn the text white on the white box."""
+    swatch = ('<span style="display:inline-block;width:11px;height:11px;border-radius:2px;'
+              'margin-right:6px;vertical-align:-1px;background:{c}"></span>')
+    rows = [(c, t) for _, c, t in RSRP_BINS] + [
+        ("#f47230", "no usable signal (people)"),
+        ("#ec4647", "Hata says covered, terrain not"),
+    ]
+    items = "".join(f'<div style="margin:2px 0">{swatch.format(c=c)}{t}</div>' for c, t in rows)
+    return (
+        '<div style="position:fixed;bottom:22px;right:10px;z-index:9999;'
+        'background:rgba(255,255,255,0.93);color:#191919;padding:8px 11px;'
+        'font:11.5px/1.35 -apple-system,Segoe UI,Roboto,sans-serif;border-radius:6px;'
+        'box-shadow:0 1px 4px rgba(0,0,0,0.25);max-width:230px">'
+        f'<div style="font-weight:600;margin-bottom:4px;color:#191919">{title}</div>'
+        '<div style="color:#666;margin-bottom:3px">RSRP of existing sites</div>'
+        f'{items}'
+        f'<div style="color:#666;margin-top:5px;font-size:10.5px">Threshold {thr:g} dBm. '
+        'Model predictions, not measurements.</div></div>'
+    )
