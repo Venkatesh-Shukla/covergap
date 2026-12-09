@@ -45,7 +45,7 @@ def main(argv=None) -> int:
     sites = sc.layers.sites
     plots.rsrp_pair(figs / "s02_rsrp.png", sc.grid, sc.study_mask, sc.dem,
                     {f"Hata ({r.hata_env}), terrain-blind": best["hata"],
-                     "terrain-aware (FSPL + knife-edge + clutter)": best["terrain"]},
+                     "terrain-aware (knife-edge + ground reflection + clutter)": best["terrain"]},
                     sites, r.threshold_dbm, f"{cfg.region.name}: predicted RSRP of existing sites")
     plots.gap_map(figs / "s02_gap_terrain.png", sc.grid, sc.study_mask, sc.dem, sc.pop, cov["terrain"], sites,
                   title=f"{cfg.region.name}: who has no usable signal (terrain model)")
