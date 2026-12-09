@@ -1,0 +1,28 @@
+{
+  "grid": {
+    "bbox": [
+      76.26697653012528,
+      29.731903323751347,
+      77.27933346987473,
+      30.389136676248654
+    ],
+    "res_m": 200.0,
+    "epsg": 32643,
+    "nx": 495,
+    "ny": 373,
+    "x_min": 621600.0,
+    "y_max": 3364200.0
+  },
+  "study_bbox": [
+    76.42297,
+    29.86665,
+    77.12334,
+    30.25439
+  ],
+  "region": "Kurukshetra",
+  "config_file": "C:\\Users\\venka\\Desktop\\Simulation\\config.yaml",
+  "pop_file": "ind_ppp_2020_constrained.tif",
+  "pop_total_change": 9.543925181499762e-06,
+  "towers_source": "synthetic",
+  "n_sites": 40
+}

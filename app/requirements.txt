@@ -1,0 +1,13 @@
+# Website dependencies (Streamlit Community Cloud reads this file next to the app).
+numpy
+scipy
+pandas
+numba
+pyproj
+rasterio
+pyyaml
+folium
+streamlit
+streamlit-folium
+altair
+matplotlib

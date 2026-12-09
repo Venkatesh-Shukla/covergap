@@ -17,6 +17,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "config.yaml"
 PARAMS_DIR = PROJECT_ROOT / "params"
+DEPLOY_DIR = PROJECT_ROOT / "deploy_data"   # prebuilt layers shipped with the website
 
 BBox = tuple[float, float, float, float]  # lon_min, lat_min, lon_max, lat_max (degrees)
 
@@ -274,9 +275,11 @@ def load_params(region: str | None = None, config_path: str | Path = DEFAULT_CON
     region = region or raw["region"]["name"]
     source = config_path
     if region != raw["region"]["name"]:
-        recorded = Path(build_config(raw).paths.processed_dir) / region_slug(region) / "region.yaml"
-        if recorded.exists():
-            raw = deep_merge(raw, read_raw(recorded) or {})
+        for base in (Path(build_config(raw).paths.processed_dir), DEPLOY_DIR):
+            recorded = base / region_slug(region) / "region.yaml"
+            if recorded.exists():
+                raw = deep_merge(raw, read_raw(recorded) or {})
+                break
     p = params_path(region, Path(params_dir))
     if p.exists():
         raw = deep_merge(raw, read_raw(p) or {})
@@ -291,6 +294,15 @@ def load_params(region: str | None = None, config_path: str | Path = DEFAULT_CON
 def region_dir(cfg: Config) -> Path:
     """data/processed/<region>/: where every layer and cache of one region lives."""
     return cfg.paths.processed_dir / region_slug(cfg.region.name)
+
+
+def layers_dir(cfg: Config) -> Path:
+    """Where the region's layers are read from: data/processed/<region>/ when built
+    locally, else deploy_data/<region>/ (the prebuilt copy the website ships with)."""
+    local = region_dir(cfg)
+    if (local / "grid.json").exists():
+        return local
+    return DEPLOY_DIR / region_slug(cfg.region.name)
 
 
 def figures_dir(cfg: Config) -> Path:

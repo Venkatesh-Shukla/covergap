@@ -1,0 +1,9 @@
+region:
+  name: Solan
+  district: Solan
+  bbox:
+  - 76.60387
+  - 30.74751
+  - 77.2527
+  - 31.36672
+  crs: auto

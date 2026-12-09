@@ -1,0 +1,28 @@
+{
+  "grid": {
+    "bbox": [
+      76.44605989433227,
+      30.612763323751345,
+      77.41051010566774,
+      31.501466676248654
+    ],
+    "res_m": 200.0,
+    "epsg": 32643,
+    "nx": 470,
+    "ny": 502,
+    "x_min": 637200.0,
+    "y_max": 3487800.0
+  },
+  "study_bbox": [
+    76.60387,
+    30.74751,
+    77.2527,
+    31.36672
+  ],
+  "region": "Solan",
+  "config_file": "C:\\Users\\venka\\Desktop\\Simulation\\config.yaml",
+  "pop_file": "ind_ppp_2020_constrained.tif",
+  "pop_total_change": 2.5558489776420214e-05,
+  "towers_source": "synthetic",
+  "n_sites": 40
+}

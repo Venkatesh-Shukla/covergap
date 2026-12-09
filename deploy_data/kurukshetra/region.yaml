@@ -1,0 +1,9 @@
+region:
+  name: Kurukshetra
+  district: Kurukshetra
+  bbox:
+  - 76.42297
+  - 29.86665
+  - 77.12334
+  - 30.25439
+  crs: auto

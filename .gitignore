@@ -6,3 +6,4 @@ __pycache__/
 .ruff_cache/
 reports/*.html
 .claude/settings.local.json
+deploy_data/*/cache/

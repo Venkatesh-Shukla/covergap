@@ -1,0 +1,9 @@
+region:
+  name: Shimla
+  district: Shimla
+  bbox:
+  - 76.85
+  - 30.85
+  - 77.5
+  - 31.4
+  crs: auto

@@ -12,7 +12,7 @@ from functools import cached_property
 import numpy as np
 import pandas as pd
 
-from covergap.config import Config, region_dir
+from covergap.config import Config, layers_dir
 from covergap.data.layers import Layers, load_layers
 from covergap.optimize.candidates import candidate_sites
 from covergap.optimize.placement import Problem, build_problem
@@ -33,9 +33,9 @@ class Scenario:
 
     @classmethod
     def load(cls, cfg: Config) -> Scenario:
-        d = region_dir(cfg)
+        d = layers_dir(cfg)
         if not (d / "grid.json").exists():
-            raise FileNotFoundError(f"No layers in {d}; run scripts/s01_build_layers.py first")
+            raise FileNotFoundError(f"No layers for {cfg.region.name}; run scripts/run_district.py first")
         return cls(cfg, load_layers(d))
 
     # -- basics --------------------------------------------------------------
@@ -57,7 +57,7 @@ class Scenario:
 
     @property
     def cache_dir(self):
-        return region_dir(self.cfg) / "cache"
+        return layers_dir(self.cfg) / "cache"
 
     def with_radio(self, **changes) -> Scenario:
         """Same layers, changed radio parameters (fresh in-memory cache)."""
