@@ -13,7 +13,7 @@ import sys
 import time
 
 from covergap.cli import add_region_args, config_from_args
-from covergap.config import region_dir
+from covergap.config import figures_dir, region_dir
 from covergap.optimize.placement import greedy_max_coverage
 from covergap.pipeline import Scenario
 from covergap.viz import plots
@@ -51,7 +51,7 @@ def main(argv=None) -> int:
         f"with {len(picks)} new sites  ({time.perf_counter() - t0:.1f} s, params {cfg.source_file})"
     )
     plots.gap_map(
-        cfg.paths.figures_dir / f"s03_proposed_{model}.png",
+        figures_dir(cfg) / f"s03_proposed_{model}.png",
         sc.grid,
         sc.study_mask,
         sc.dem,

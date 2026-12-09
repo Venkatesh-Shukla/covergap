@@ -50,7 +50,10 @@ def read_ookla_bbox(path: Path, bbox) -> pd.DataFrame:
 
 def region_tiles(cfg: Config) -> pd.DataFrame:
     """Ookla tiles of the region's study bbox, cut once from the India-wide file and cached."""
-    out = region_dir(cfg) / "ookla_tiles.parquet"
+    import hashlib
+
+    key = hashlib.sha1(repr(tuple(round(v, 5) for v in cfg.region.bbox)).encode()).hexdigest()[:8]
+    out = region_dir(cfg) / f"ookla_tiles_{key}.parquet"
     if out.exists():
         return pd.read_parquet(out)
     src = find_ookla_file(cfg.paths.raw_dir)

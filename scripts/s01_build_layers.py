@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from covergap.cli import add_region_args, config_from_args
-from covergap.config import region_dir
+from covergap.config import figures_dir, region_dir
 from covergap.data.dem import build_dem
 from covergap.data.layers import save_layers
 from covergap.data.population import build_population
@@ -67,6 +67,16 @@ def quicklook(path: Path, grid: Grid, study_bbox, dem, pop, sites, title: str) -
     plt.close(fig)
 
 
+def save_region_record(out_dir: Path, cfg) -> None:
+    """region.yaml: lets load_params(<region>) find this region's bbox later."""
+    import yaml
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rec = {"region": {"name": cfg.region.name, "district": cfg.region.district,
+                      "bbox": [float(v) for v in cfg.region.bbox], "crs": cfg.region.crs}}
+    (out_dir / "region.yaml").write_text(yaml.safe_dump(rec, sort_keys=False), encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     add_region_args(p)
@@ -92,8 +102,9 @@ def main(argv: list[str] | None = None) -> int:
             "towers_source": str(sites.source.iloc[0]) if len(sites) else "none",
             "n_sites": len(sites)}
     out_dir = region_dir(cfg)
+    save_region_record(out_dir, cfg)
     save_layers(out_dir, grid, study, dem, pop, sites, meta)
-    fig = cfg.paths.figures_dir / "s01_quicklook.png"
+    fig = figures_dir(cfg) / "s01_quicklook.png"
     quicklook(fig, grid, study, dem, pop, sites,
               f"{cfg.region.name}: {grid.ny}x{grid.nx} @ {res:g} m, towers: {meta['towers_source']}")
     print(f"wrote {out_dir} and {fig}  ({time.perf_counter() - t0:.1f} s)")

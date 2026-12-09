@@ -3,7 +3,17 @@
 For every transmitter -> receiver path we sample the DEM along the straight line, add the
 Earth bulge, and find the point that sticks out most above (or comes closest to) the
 line of sight. Its Fresnel-Kirchhoff parameter v gives the knife-edge loss J(v)
-(ITU-R P.526 approximation). Total loss = FSPL + J(v_max) + clutter + offset.
+(ITU-R P.526 approximation).
+
+Over open, flat ground the ray reflected off the ground cancels the direct ray, and loss
+grows at 40 dB/decade beyond the breakpoint (plane-earth / two-ray model):
+    L_pe = 40 log10(d) - 20 log10(h_te) - 20 log10(h_r)          (metres)
+with h_te = height of the transmit antenna above the RECEIVER's ground, at least the mast
+height. A hilltop mast above a valley has a large h_te, so free space governs there; on
+the plains h_te ~ mast height and plane-earth governs. Total loss:
+    L = max(FSPL + J(v_max), L_pe) + clutter + offset
+(the max avoids counting an obstruction and the ground ray twice). Set
+radio.ground_reflection = false for the pure FSPL + knife-edge model of the plan.
 
 Three implementations of the SAME maths (Experiment 4 times them against each other):
     terrain_window_python   pure Python loops (reference for speed only)
@@ -130,16 +140,33 @@ def diffraction_db(d_m, z_m, h_tx: float, h_rx: float, f_mhz: float,
     return float(knife_edge_db(v.max()))
 
 
+def plane_earth_db(d_m, h_te_m, h_r_m) -> np.ndarray:
+    """Plane-earth (two-ray, beyond breakpoint) loss: 40 log d - 20 log h_te - 20 log h_r.
+
+    10 km, h_te 30 m, h_r 1.5 m: 160 - 29.54 - 3.52 = 126.94 dB.
+    """
+    return (40.0 * np.log10(np.maximum(d_m, D_MIN_M)) - 20.0 * np.log10(np.maximum(h_te_m, 1.0))
+            - 20.0 * np.log10(np.maximum(h_r_m, 0.1)))
+
+
+def effective_tx_height_m(z_tx_ground: float, h_tx: float, z_rx_ground: float) -> float:
+    """Transmit antenna height above the receiver's ground, never below the mast height."""
+    return max(z_tx_ground + h_tx - z_rx_ground, h_tx)
+
+
 def terrain_loss_db(dem: np.ndarray, grid: Grid, tx_xy, rx_xy, h_tx: float, h_rx: float,
                     f_mhz: float, k: float, step_m: float, clutter_db: float,
-                    offset_db: float = 0.0) -> float:
-    """Total loss of one path: FSPL + J(v_max) + clutter + offset (dB)."""
+                    offset_db: float = 0.0, ground_reflection: bool = True) -> float:
+    """Total loss of one path: max(FSPL + J(v_max), plane-earth) + clutter + offset (dB)."""
     from covergap.propagation.pathloss import fspl_db
 
     d_m, z_m = sample_profile(dem, grid, tx_xy, rx_xy, step_m)
     dist = max(float(d_m[-1]), D_MIN_M)
-    return float(fspl_db(dist / 1000.0, f_mhz)
-                 + diffraction_db(d_m, z_m, h_tx, h_rx, f_mhz, k) + clutter_db + offset_db)
+    loss = float(fspl_db(dist / 1000.0, f_mhz) + diffraction_db(d_m, z_m, h_tx, h_rx, f_mhz, k))
+    if ground_reflection:
+        h_te = effective_tx_height_m(float(z_m[0]), h_tx, float(z_m[-1]))
+        loss = max(loss, float(plane_earth_db(dist, h_te, h_rx)))
+    return loss + clutter_db + offset_db
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +202,7 @@ def _bilin_nb(dem, fi, fj):
 
 @njit(cache=True, parallel=True)
 def _terrain_window_nb(dem, fi_tx, fj_tx, z_tx, i0, i1, j0, j1, res_m, h_rx, radius_m,
-                       step_m, lam_m, f_mhz, k_re, extra_db):
+                       step_m, lam_m, f_mhz, k_re, extra_db, h_mast, ground_refl):
     out = np.full((i1 - i0, j1 - j0), np.inf)
     fspl_const = 20.0 * math.log10(f_mhz) + 32.44
     for a in prange(i1 - i0):
@@ -204,7 +231,13 @@ def _terrain_window_nb(dem, fi_tx, fj_tx, z_tx, i0, i1, j0, j1, res_m, h_rx, rad
             jdb = 0.0
             if vmax > -0.78:
                 jdb = 6.9 + 20.0 * math.log10(math.sqrt((vmax - 0.1) ** 2 + 1.0) + vmax - 0.1)
-            out[a, b] = 20.0 * math.log10(dist / 1000.0) + fspl_const + jdb + extra_db
+            loss = 20.0 * math.log10(dist / 1000.0) + fspl_const + jdb
+            if ground_refl:
+                h_te = max(z_tx - dem[i, j], h_mast)
+                pe = 40.0 * math.log10(dist) - 20.0 * math.log10(h_te) - 20.0 * math.log10(h_rx)
+                if pe > loss:
+                    loss = pe
+            out[a, b] = loss + extra_db
     return out
 
 
@@ -230,7 +263,8 @@ def terrain_window_numba(dem, grid: Grid, x_m, y_m, radio, bounds=None) -> tuple
                             float(grid.res_m), float(radio.rx_height_m), radius_m,
                             float(radio.profile_step_m), wavelength_m(radio.freq_mhz),
                             float(radio.freq_mhz), radio.k_factor * EARTH_RADIUS_M,
-                            float(radio.clutter_loss_db + radio.offset_db))
+                            float(radio.clutter_loss_db + radio.offset_db),
+                            float(radio.tower_height_m), bool(radio.ground_reflection))
     return b, pl
 
 
@@ -258,8 +292,11 @@ def terrain_window_numpy(dem, grid: Grid, x_m, y_m, radio, bounds=None) -> tuple
     vmax = v.max(axis=1) if v.shape[1] else np.full(len(d), -1e9)
     from covergap.propagation.pathloss import fspl_db
 
-    out[inside] = (fspl_db(d / 1000.0, radio.freq_mhz) + knife_edge_db(vmax)
-                   + radio.clutter_loss_db + radio.offset_db)
+    loss = fspl_db(d / 1000.0, radio.freq_mhz) + knife_edge_db(vmax)
+    if radio.ground_reflection:
+        h_te = np.maximum(z_tx - (z_rx - radio.rx_height_m), radio.tower_height_m)
+        loss = np.maximum(loss, plane_earth_db(d, h_te, radio.rx_height_m))
+    out[inside] = loss + radio.clutter_loss_db + radio.offset_db
     return b, out
 
 
@@ -298,6 +335,10 @@ def terrain_window_python(dem, grid: Grid, x_m, y_m, radio, bounds=None) -> tupl
             jdb = 0.0
             if vmax > -0.78:
                 jdb = 6.9 + 20 * math.log10(math.sqrt((vmax - 0.1) ** 2 + 1) + vmax - 0.1)
-            out[i - i0][j - j0] = (20 * math.log10(dist / 1000) + fconst + jdb
-                                   + radio.clutter_loss_db + radio.offset_db)
+            loss = 20 * math.log10(dist / 1000) + fconst + jdb
+            if radio.ground_reflection:
+                h_te = max(z_tx - dem_l[i][j], radio.tower_height_m)
+                loss = max(loss, 40 * math.log10(dist) - 20 * math.log10(h_te)
+                           - 20 * math.log10(radio.rx_height_m))
+            out[i - i0][j - j0] = loss + radio.clutter_loss_db + radio.offset_db
     return b, np.array(out)

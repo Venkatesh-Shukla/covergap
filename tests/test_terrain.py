@@ -9,8 +9,10 @@ from covergap.propagation.pathloss import fspl_db
 from covergap.propagation.terrain import (
     diffraction_db,
     earth_bulge_m,
+    effective_tx_height_m,
     knife_edge_db,
     los_clear,
+    plane_earth_db,
     sample_profile,
     terrain_loss_db,
     terrain_window_numba,
@@ -53,8 +55,19 @@ def test_flat_terrain_has_no_diffraction(grid):
     assert los_clear(d, z, 30, 1.5)
     # only the last 100 m before a 1.5 m receiver brushes the Fresnel zone (v ~ -0.74)
     assert diffraction_db(d, z, 30, 1.5, 900) < 0.5
+    no_gr = terrain_loss_db(dem, grid, tx, rx, 30, 1.5, 900, 4 / 3, 100, 10.0, ground_reflection=False)
+    assert no_gr == pytest.approx(fspl_db(2.0, 900) + 10.0, abs=0.5)
+    # over flat ground beyond the breakpoint the plane-earth floor governs: 132.0 - 29.5 - 3.5 = 99.0
     total = terrain_loss_db(dem, grid, tx, rx, 30, 1.5, 900, 4 / 3, 100, 10.0)
-    assert total == pytest.approx(fspl_db(2.0, 900) + 10.0, abs=0.5)
+    assert total == pytest.approx(99.0 + 10.0, abs=0.05)
+
+
+def test_plane_earth_and_effective_height():
+    assert plane_earth_db(10_000, 30, 1.5) == pytest.approx(126.94, abs=0.01)
+    assert effective_tx_height_m(2000, 30, 1200) == 830           # hilltop above a valley
+    assert effective_tx_height_m(1000, 30, 1500) == 30            # receiver above the mast: floor
+    # a hilltop mast 800 m above the receiver: free space wins, plane earth is far lower
+    assert plane_earth_db(10_000, 830, 1.5) < fspl_db(10.0, 900)
 
 
 def test_ridge_adds_clear_loss(grid):

@@ -21,6 +21,7 @@ radio:
   k_factor: 1.3333                      # effective Earth radius factor (4/3)
   profile_step_m: 100                   # terrain profile sampling step
   offset_db: 0                          # extra terrain-model loss; Phase 2 calibrates it
+  ground_reflection: true               # plane-earth floor: loss >= 40log d - 20log(h_te h_r)
 model: terrain                          # hata | terrain
 placement:
   n_candidates: 400

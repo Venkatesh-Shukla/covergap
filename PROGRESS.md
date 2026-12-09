@@ -5,15 +5,15 @@ Region: Shimla (change with --district)
 ## Stages            budget   status   minutes   priority
 - [x] Setup           45 min   done               P0
 - [x] S0 Grid+region  2 h      done     120       P0 (region support P1)
-- [ ] S1 Data layers  2 h      started            P0
-- [ ] S2 Path loss    1.5 h                      P0 (Hata P1)
-- [ ] S3 Terrain      3 h                        P0
-- [ ] S4 Coverage     2.5 h                      P0
-- [ ] S5 Placement    3 h                        P0 (baselines P1)
-- [ ] S6 Evaluation   3 h                        Exp 2 P0; rest + Phase 2 hook P1
-- [ ] S7 Map/app      2 h                        Folium P0, Streamlit P2
-- [ ] S8 Report       1.5 h                      P0
-- [ ] Buffer          1 h
+- [x] S1 Data layers  2 h      done (Claude)      P0
+- [x] S2 Path loss    1.5 h    done (Claude)      P0 (Hata P1)
+- [x] S3 Terrain      3 h      done (Claude)      P0  + plane-earth floor
+- [x] S4 Coverage     2.5 h    done (Claude)      P0
+- [x] S5 Placement    3 h      done (Claude)      P0 (all baselines + ILP done)
+- [x] S6 Evaluation   3 h      done (Claude)      Exp 1-6 + Phase 2 hook done
+- [x] S7 Map/app      2 h      done (Claude)      Folium + Streamlit both done
+- [x] S8 Report       1.5 h    done (Claude)      reports/report.md, README, demo script
+- [ ] Buffer          1 h      open: OpenCelliD real towers (needs token)
 
 Phase 2 (calibration research): separate project after submission.
 
@@ -32,5 +32,18 @@ Phase 2 (calibration research): separate project after submission.
 - Decision: the 0.3 dB knife-edge loss on flat ground is kept. A 1.5 m receiver really does get the ground into its Fresnel zone, so the test now asserts < 0.5 dB instead of 0.
 - Decision: layers and caches now live in data/processed/<region>/, and every script reads parameters through load_params(region) and --district / --bbox / --model, so any region can run side by side (Phase 2 needs this).
 - Decision: candidates are local high points (1 km window) spaced 3 km apart and at least 3 km from existing sites. That gives 170 candidates for Shimla, not 400, because the spacing caps them.
+- Decision: the terrain model gets a plane-earth (two-ray) floor, PL = max(FSPL + J, 40log d - 20log h_te - 20log h_r) + clutter, with h_te = antenna height above the receiver's ground. Without it, flat terrain reduces to FSPL and the Kurukshetra plains control showed an implausible 98.5% coverage. With it, plains give 62.9% (Hata 73.1%) and Shimla goes from 45.5% to 41.7%. It can be switched off with radio.ground_reflection.
+- Decision: Kurukshetra (plains, built with --district) is the control region for the claim, because a hills-only result cannot show that the effect comes from terrain.
+- Decision: the ILP uses scipy.optimize.milp (HiGHS), because PuLP 4.3 ships no solver. Identical target columns are collapsed first (5,975 -> 2,913).
+- Decision: figures and tables go to reports/figures/<region>/; s01 writes data/processed/<region>/region.yaml so that load_params(<region>) finds a district's bbox (this fixed a bug where Ookla tiles were cut from Shimla's bbox for Kurukshetra).
+- Decision: Experiment 6 is reported but not used as evidence while towers are synthetic: it mainly measures synthetic vs real network density.
 ## Findings (one line per experiment)
+- Exp 1 (Shimla, k=15): greedy covers 505 k new people, k-means 439 k, random 217 k +- 42 k, highest point 96 k. Greedy leads at every k from 1 to 20.
+- Exp 2 (main claim): in Shimla, Hata claims 69.7% for the existing network against 41.7% from the terrain model (+28 pp). 15 Hata-planned sites claim 99.7% but get 68.7%; terrain-planned sites get 90.0% (+21.3 pp). In the Kurukshetra plains: +10.1 pp overstatement (a uniform range ring) and only +0.7 pp from planning with terrain. With suburban Hata the Shimla aggregate matches (43.0 vs 41.7%) but placement still loses 15.1 pp.
+- Exp 3: greedy is optimal for k <= 6 on a 30x30 km window and within 0.6-1.0% of the HiGHS ILP optimum on the full 170 x 5,975 instance (k = 10/15/20); the ILP takes 1-2 s.
+- Exp 4: per tower, pure Python 3.65 s, NumPy 0.57 s (6.5x), Numba 1 thread 34 ms (108x), 16 threads 5.2 ms (702x). A full district takes 1.1 s instead of about 13 min.
+- Exp 5: across thresholds -95/-100/-105 dBm and a 40 m mast, the overstatement is 26-33 pp and the terrain-planning gain 19.5-29.4 pp; 67-100% of greedy picks are unchanged.
+- Exp 6 (Ookla 2025-Q3, synthetic towers): tested-tile recall Shimla Hata 48% / terrain 21%; Kurukshetra 77% / 66%. The terrain model is more conservative. Not evidence until real towers are loaded.
 ## Future work
+- Phase 2: calibrate clutter_loss_db / offset_db / k_factor per region against Ookla through score_against_ookla, and test transfer between similar districts.
+- Real OpenCelliD towers split by operator (MNC); Deygout multi-edge diffraction; ESA WorldCover clutter; slope and road filter for candidates; uplink budget; 100 m final run.

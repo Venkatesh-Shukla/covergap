@@ -51,6 +51,7 @@ class RadioCfg:
     k_factor: float = 4.0 / 3.0      # effective Earth radius factor (standard atmosphere)
     profile_step_m: float = 100.0    # terrain profile sampling step
     offset_db: float = 0.0           # extra loss added to the terrain model (Phase 2 calibrates it)
+    ground_reflection: bool = True   # plane-earth (two-ray) floor on the terrain model's loss
 
 
 @dataclass
@@ -258,8 +259,10 @@ def load_params(region: str | None = None, config_path: str | Path = DEFAULT_CON
                 params_dir: str | Path = PARAMS_DIR, overrides: dict | None = None) -> Config:
     """THE single entry point for parameters.
 
-    Reads config.yaml, then, if params/<region>.yaml exists, merges it on top (a params
-    file may hold only the values it changes, e.g. radio: {clutter_loss_db: 7}).
+    Reads config.yaml; for a region other than config.yaml's, merges the region section that
+    scripts/s01_build_layers.py recorded in data/processed/<region>/region.yaml (its bbox);
+    then, if params/<region>.yaml exists, merges it on top (a params file may hold only
+    the values it changes, e.g. radio: {clutter_loss_db: 7}).
     `overrides` (a dict of the same shape) is merged last, for experiments.
     Config.source_file records the params file when one was used, else config.yaml.
 
@@ -270,6 +273,10 @@ def load_params(region: str | None = None, config_path: str | Path = DEFAULT_CON
     raw = read_raw(config_path)
     region = region or raw["region"]["name"]
     source = config_path
+    if region != raw["region"]["name"]:
+        recorded = Path(build_config(raw).paths.processed_dir) / region_slug(region) / "region.yaml"
+        if recorded.exists():
+            raw = deep_merge(raw, read_raw(recorded) or {})
     p = params_path(region, Path(params_dir))
     if p.exists():
         raw = deep_merge(raw, read_raw(p) or {})
@@ -284,3 +291,8 @@ def load_params(region: str | None = None, config_path: str | Path = DEFAULT_CON
 def region_dir(cfg: Config) -> Path:
     """data/processed/<region>/: where every layer and cache of one region lives."""
     return cfg.paths.processed_dir / region_slug(cfg.region.name)
+
+
+def figures_dir(cfg: Config) -> Path:
+    """reports/figures/<region>/: figures of one region."""
+    return cfg.paths.figures_dir / region_slug(cfg.region.name)

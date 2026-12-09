@@ -1,3 +1,3 @@
 n_tested_tiles,tested_recall,n_empty_populated_tiles,empty_pred_share,n_tiles,model,params_file,region
 658,0.4833,2470,0.5425,13806,hata,C:\Users\venka\Desktop\Simulation\config.yaml,Shimla
-658,0.3161,2470,0.3275,13806,terrain,C:\Users\venka\Desktop\Simulation\config.yaml,Shimla
+658,0.2052,2470,0.2611,13806,terrain,C:\Users\venka\Desktop\Simulation\config.yaml,Shimla

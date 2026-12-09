@@ -1,0 +1,3 @@
+n_tested_tiles,tested_recall,n_empty_populated_tiles,empty_pred_share,n_tiles,model,params_file,region
+783,0.7701,8319,0.6615,10496,hata,C:\Users\venka\Desktop\Simulation\config.yaml,Kurukshetra
+783,0.6641,8319,0.5639,10496,terrain,C:\Users\venka\Desktop\Simulation\config.yaml,Kurukshetra

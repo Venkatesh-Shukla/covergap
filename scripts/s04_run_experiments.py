@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from covergap.cli import add_region_args, config_from_args
+from covergap.config import figures_dir
 from covergap.evaluate.metrics import covered_share, overlap_share, overstatement
 from covergap.optimize.placement import (
     Problem,
@@ -347,7 +348,7 @@ def main(argv=None) -> int:
     cfg = config_from_args(a)
     only = {int(x) for x in a.only.split(",")}
     sc = Scenario.load(cfg)
-    figs, rep = cfg.paths.figures_dir, cfg.paths.figures_dir.parent
+    figs = rep = figures_dir(cfg)
     print(
         f"{cfg.region.name}: params {cfg.source_file}, towers {sc.layers.meta.get('towers_source')}, "
         f"{len(sc.candidates)} candidates"
@@ -368,7 +369,7 @@ def main(argv=None) -> int:
         exp5(sc, figs, rep, default_picks)
     if 6 in only:
         exp6(sc, figs, rep)
-    out = rep / "results.csv"
+    out = cfg.paths.figures_dir.parent / "results.csv"
     new = pd.DataFrame(ROWS)
     new.insert(0, "region", cfg.region.name)
     if out.exists():

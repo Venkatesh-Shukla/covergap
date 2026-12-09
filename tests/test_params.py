@@ -33,3 +33,17 @@ def test_overrides_and_validation(tmp_path):
     assert load_params("Shimla", params_dir=tmp_path, overrides={"model": "hata"}).model == "hata"
     with pytest.raises(ValueError):
         load_params("Shimla", params_dir=tmp_path, overrides={"radio": {"hata_env": "jungle"}})
+
+
+def test_recorded_region_bbox_is_used(tmp_path, monkeypatch):
+    import covergap.config as c
+
+    raw = c.read_raw(DEFAULT_CONFIG)
+    raw["paths"] = {**raw.get("paths", {}), "processed_dir": str(tmp_path)}
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text(yaml.safe_dump(raw))
+    (tmp_path / "kurukshetra").mkdir()
+    (tmp_path / "kurukshetra" / "region.yaml").write_text(
+        yaml.safe_dump({"region": {"name": "Kurukshetra", "bbox": [76.4, 29.9, 77.1, 30.3]}}))
+    cfg = load_params("Kurukshetra", config_path=cfg_file, params_dir=tmp_path / "none")
+    assert cfg.region.bbox == (76.4, 29.9, 77.1, 30.3)

@@ -16,7 +16,7 @@ import time
 import numpy as np
 
 from covergap.cli import add_region_args, config_from_args
-from covergap.config import region_dir
+from covergap.config import figures_dir, region_dir
 from covergap.evaluate.metrics import disagreement
 from covergap.pipeline import Scenario
 from covergap.viz import plots
@@ -27,7 +27,7 @@ def main(argv=None) -> int:
     cfg = config_from_args(a)
     t0 = time.perf_counter()
     sc = Scenario.load(cfg)
-    r, out_dir, figs = cfg.radio, region_dir(cfg), cfg.paths.figures_dir
+    r, out_dir, figs = cfg.radio, region_dir(cfg), figures_dir(cfg)
     best, cov, stats = {}, {}, {}
     for m in ("hata", "terrain"):
         best[m] = sc.existing_best_dbm(m)
