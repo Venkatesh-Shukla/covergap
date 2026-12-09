@@ -2,6 +2,7 @@
 
     python scripts/s01_build_layers.py                 # default config, 200 m
     python scripts/s01_build_layers.py --res 500       # quick coarse run
+    python scripts/s01_build_layers.py --district Kinnaur   # any district (DEM tiles needed)
 
 Writes data/processed/{dem.npy, pop.npy, sites.csv, grid.json} and
 reports/figures/s01_quicklook.png.
@@ -16,7 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
-from covergap.config import load_config
+from covergap.cli import add_region_args, config_from_args
+from covergap.config import region_dir
 from covergap.data.dem import build_dem
 from covergap.data.layers import save_layers
 from covergap.data.population import build_population
@@ -67,12 +69,12 @@ def quicklook(path: Path, grid: Grid, study_bbox, dem, pop, sites, title: str) -
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--config", default=None)
+    add_region_args(p)
     p.add_argument("--res", type=float, default=None, help="override grid.resolution_m")
     a = p.parse_args(argv)
 
     t0 = time.perf_counter()
-    cfg = load_config(a.config) if a.config else load_config()
+    cfg = config_from_args(a)
     res = a.res or cfg.grid.resolution_m
     study = cfg.region.bbox
     epsg = region_epsg(study, cfg.region.crs)          # zone of the STUDY area centre
@@ -89,11 +91,12 @@ def main(argv: list[str] | None = None) -> int:
             "pop_file": pop_file.name, "pop_total_change": pop_change,
             "towers_source": str(sites.source.iloc[0]) if len(sites) else "none",
             "n_sites": len(sites)}
-    save_layers(cfg.paths.processed_dir, grid, study, dem, pop, sites, meta)
+    out_dir = region_dir(cfg)
+    save_layers(out_dir, grid, study, dem, pop, sites, meta)
     fig = cfg.paths.figures_dir / "s01_quicklook.png"
     quicklook(fig, grid, study, dem, pop, sites,
               f"{cfg.region.name}: {grid.ny}x{grid.nx} @ {res:g} m, towers: {meta['towers_source']}")
-    print(f"wrote {cfg.paths.processed_dir} and {fig}  ({time.perf_counter() - t0:.1f} s)")
+    print(f"wrote {out_dir} and {fig}  ({time.perf_counter() - t0:.1f} s)")
     return 0
 
 

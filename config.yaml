@@ -14,14 +14,22 @@ radio:
   tower_height_m: 30
   rx_height_m: 1.5
   clutter_loss_db: 10
-  threshold_dbm: -100                   # covered if received power >= this
+  threshold_dbm: -100                   # covered if RSRP >= this (dBm per resource element)
+  n_resource_blocks: 50                 # LTE 10 MHz: tx power is spread over 50 x 12 subcarriers
   max_radius_km: 15                     # also the buffer around the bbox for DEM and towers
+  hata_env: rural                       # Hata baseline environment: urban | suburban | rural
+  k_factor: 1.3333                      # effective Earth radius factor (4/3)
+  profile_step_m: 100                   # terrain profile sampling step
+  offset_db: 0                          # extra terrain-model loss; Phase 2 calibrates it
 model: terrain                          # hata | terrain
 placement:
   n_candidates: 400
   budget_towers: 15
   min_spacing_km: 3
   seed: 42
+  peak_window_m: 1000                   # candidate sites are local high points in this window
+  k_max: 20                             # Experiment 1: k = 1..20
+  random_runs: 10                       # random baseline averaged over 10 seeds
 paths:
   raw_dir: data/raw
   processed_dir: data/processed

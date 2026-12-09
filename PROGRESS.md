@@ -27,5 +27,10 @@ Phase 2 (calibration research): separate project after submission.
 - Note: the --district Shimla bbox (whole district, ~126 x 106 km) needs 6 DEM tiles; config.yaml keeps the ~60 x 60 km bbox (4 tiles, already downloaded).
 - Decision: 100 m WorldPop population (531 MB, approved); synthetic towers for now. REMINDER before S6-S8: get OpenCelliD 404/405.csv.gz into data/raw/towers and rerun s01/s02.
 - Decision: all layers live on the BUFFERED grid (study bbox + max_radius_km, EPSG from the study centre); results are reported inside the study box via Grid.bbox_mask. Added data/layers.py (save/load + grid.json) and a towers: config section (TowersCfg), because later stages need them.
+- Decision (2026-12-09): code-marathon mode dropped. Submission moved to the morning of 2026-12-10, so Claude writes all remaining logic (stages 1-8). Phase 2 (ML calibration) comes after submission.
+- Decision: the coverage threshold is RSRP (per resource element): RSRP = EIRP - 10log10(12 N_RB) - PL, with N_RB 50 (10 MHz), because comparing -100 dBm with TOTAL carrier power is the same as an RSRP of about -128 dBm, which is unusable. Max path loss becomes 129.2 dB.
+- Decision: the 0.3 dB knife-edge loss on flat ground is kept. A 1.5 m receiver really does get the ground into its Fresnel zone, so the test now asserts < 0.5 dB instead of 0.
+- Decision: layers and caches now live in data/processed/<region>/, and every script reads parameters through load_params(region) and --district / --bbox / --model, so any region can run side by side (Phase 2 needs this).
+- Decision: candidates are local high points (1 km window) spaced 3 km apart and at least 3 km from existing sites. That gives 170 candidates for Shimla, not 400, because the spacing caps them.
 ## Findings (one line per experiment)
 ## Future work

@@ -16,6 +16,7 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "config.yaml"
+PARAMS_DIR = PROJECT_ROOT / "params"
 
 BBox = tuple[float, float, float, float]  # lon_min, lat_min, lon_max, lat_max (degrees)
 
@@ -43,8 +44,13 @@ class RadioCfg:
     tower_height_m: float = 30.0
     rx_height_m: float = 1.5
     clutter_loss_db: float = 10.0
-    threshold_dbm: float = -100.0
+    threshold_dbm: float = -100.0    # RSRP (per resource element) needed for usable 4G
     max_radius_km: float = 15.0
+    n_resource_blocks: int = 50      # LTE 10 MHz -> 50 RB x 12 subcarriers share tx_power
+    hata_env: str = "rural"          # urban | suburban | rural (Hata baseline only)
+    k_factor: float = 4.0 / 3.0      # effective Earth radius factor (standard atmosphere)
+    profile_step_m: float = 100.0    # terrain profile sampling step
+    offset_db: float = 0.0           # extra loss added to the terrain model (Phase 2 calibrates it)
 
 
 @dataclass
@@ -53,6 +59,9 @@ class PlacementCfg:
     budget_towers: int = 15
     min_spacing_km: float = 3.0
     seed: int = 42
+    peak_window_m: float = 1000.0    # candidate = highest cell within this window
+    k_max: int = 20                  # Experiment 1 sweeps k = 1..k_max
+    random_runs: int = 10            # random baseline is averaged over this many seeds
 
 
 @dataclass
@@ -143,9 +152,10 @@ def build_config(
     grid_cfg = GridCfg(**(raw.get("grid") or {}))
     radio_cfg = RadioCfg(**(raw.get("radio") or {}))
     placement_cfg = PlacementCfg(**(raw.get("placement") or {}))
-    # TODO(you) #C4 (~5 min): build towers_cfg from raw["towers"] the same way as the three
-    #   lines above, and pass towers=towers_cfg to Config(...) below. YAML gives `mcc` as a
-    #   list: convert it with tuple(...) when present. Test: tests/test_config.py::test_towers_*
+    raw_towers = dict(raw.get("towers") or {})
+    if "mcc" in raw_towers:
+        raw_towers["mcc"] = tuple(int(m) for m in raw_towers["mcc"])
+    towers_cfg = TowersCfg(**raw_towers)
 
     raw_paths = raw.get("paths") or {}
     paths_cfg = PathsCfg(**{k: Path(v) for k, v in raw_paths.items()}).resolve(
@@ -157,6 +167,7 @@ def build_config(
         grid=grid_cfg,
         radio=radio_cfg,
         placement=placement_cfg,
+        towers=towers_cfg,
         paths=paths_cfg,
         model=raw.get("model", "terrain"),
         source_file=source,
@@ -188,6 +199,10 @@ def validate_config(cfg: Config) -> None:
         raise ValueError(f"grid.resolution_m must be positive: {cfg.grid.resolution_m}")
     if cfg.radio.max_radius_km <= 0:
         raise ValueError(f"Radio max_radius_km must be positive: {cfg.radio.max_radius_km}")
+    if cfg.radio.hata_env not in {"urban", "suburban", "rural"}:
+        raise ValueError(f"radio.hata_env must be urban, suburban or rural: {cfg.radio.hata_env}")
+    if cfg.radio.profile_step_m <= 0 or cfg.radio.k_factor <= 0:
+        raise ValueError("radio.profile_step_m and radio.k_factor must be positive")
     if cfg.placement.budget_towers < 1:
         raise ValueError(f"Placement budget_towers must be at least 1: {cfg.placement.budget_towers}")
 
@@ -206,3 +221,66 @@ def read_raw(path: str | Path = DEFAULT_CONFIG) -> dict[str, Any]:
     """Raw YAML dict, no validation (used by scripts that only need a few fields)."""
     with Path(path).open(encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 hook (CLAUDE.md section 7): every parameter is read through load_params()
+# ---------------------------------------------------------------------------
+def region_slug(name: str) -> str:
+    """File-name form of a region name: "Shimla" -> "shimla", "Leh (Ladakh)" -> "leh_ladakh"."""
+    out, prev_us = [], False
+    for ch in name.lower():
+        if ch.isalnum():
+            out.append(ch)
+            prev_us = False
+        elif not prev_us and out:
+            out.append("_")
+            prev_us = True
+    return "".join(out).strip("_")
+
+
+def deep_merge(base: dict, over: dict) -> dict:
+    """Recursive dict merge: values in `over` win; nested dicts are merged, not replaced."""
+    out = dict(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def params_path(region: str, params_dir: Path = PARAMS_DIR) -> Path:
+    return Path(params_dir) / f"{region_slug(region)}.yaml"
+
+
+def load_params(region: str | None = None, config_path: str | Path = DEFAULT_CONFIG,
+                params_dir: str | Path = PARAMS_DIR, overrides: dict | None = None) -> Config:
+    """THE single entry point for parameters.
+
+    Reads config.yaml, then, if params/<region>.yaml exists, merges it on top (a params
+    file may hold only the values it changes, e.g. radio: {clutter_loss_db: 7}).
+    `overrides` (a dict of the same shape) is merged last, for experiments.
+    Config.source_file records the params file when one was used, else config.yaml.
+
+    Args:
+        region: region name (default: region.name from config.yaml).
+    """
+    config_path = Path(config_path)
+    raw = read_raw(config_path)
+    region = region or raw["region"]["name"]
+    source = config_path
+    p = params_path(region, Path(params_dir))
+    if p.exists():
+        raw = deep_merge(raw, read_raw(p) or {})
+        source = p
+    if region != raw["region"]["name"]:
+        raw = deep_merge(raw, {"region": {"name": region}})
+    if overrides:
+        raw = deep_merge(raw, overrides)
+    return build_config(raw, source)
+
+
+def region_dir(cfg: Config) -> Path:
+    """data/processed/<region>/: where every layer and cache of one region lives."""
+    return cfg.paths.processed_dir / region_slug(cfg.region.name)
