@@ -16,7 +16,7 @@ Strategies (all return candidate indices in pick order):
     random               - mean of `random_runs` seeds (baseline)
     kmeans               - population-weighted k-means, centroids snapped to candidates
     highest              - the k highest candidates
-    ilp                  - exact optimum with PuLP/CBC (small instances, Experiment 3)
+    ilp                  - exact optimum with HiGHS via scipy.optimize.milp (Experiment 3)
 """
 
 from __future__ import annotations
@@ -230,31 +230,33 @@ def collapse_targets(C: sp.csr_matrix, w: np.ndarray) -> tuple[sp.csr_matrix, np
 
 def ilp_max_coverage(C: sp.csr_matrix, w: np.ndarray, k: int, time_limit_s: float = 120.0,
                      warm_start: list[int] | None = None) -> dict:
-    """max sum_t w_t y_t  s.t.  y_t <= sum_{c covers t} x_c,  sum_c x_c = k,  x binary, 0<=y<=1.
+    """Exact optimum with the HiGHS MIP solver (scipy.optimize.milp).
 
+        max sum_t w_t y_t   s.t.   y_t <= sum_{c covers t} x_c,   sum_c x_c = k,
+                                    x_c in {0, 1},  0 <= y_t <= 1
+
+    y_t is continuous: at the optimum it is 1 exactly when some picked candidate covers t.
+    Identical target columns are merged first (collapse_targets). `warm_start` is accepted
+    for interface compatibility; HiGHS through SciPy does not take a starting point.
     Returns {"picks", "value", "status", "seconds", "n_vars"}.
     """
-    import pulp
+    from scipy.optimize import Bounds, LinearConstraint, milp
 
     C2, w2 = collapse_targets(C, w)
     n, m = C2.shape
-    Ct = C2.T.tocsr()
-    prob = pulp.LpProblem("max_coverage", pulp.LpMaximize)
-    x = [pulp.LpVariable(f"x{c}", cat="Binary") for c in range(n)]
-    y = [pulp.LpVariable(f"y{t}", lowBound=0, upBound=1) for t in range(m)]
-    prob += pulp.lpSum(float(w2[t]) * y[t] for t in range(m))
-    for t in range(m):
-        cols = Ct.indices[Ct.indptr[t]:Ct.indptr[t + 1]]
-        prob += y[t] <= pulp.lpSum(x[c] for c in cols)
-    prob += pulp.lpSum(x) == min(k, n)
-    if warm_start:
-        for c in range(n):
-            x[c].setInitialValue(1 if c in warm_start else 0)
+    kk = min(k, n)
+    cost = np.concatenate([np.zeros(n), -w2])
+    A_cov = sp.hstack([-C2.T.astype(np.float64), sp.identity(m, format="csr")], format="csr")
+    A_k = sp.csr_matrix(np.concatenate([np.ones(n), np.zeros(m)])[None, :])
+    cons = [LinearConstraint(A_cov, -np.inf, 0.0), LinearConstraint(A_k, kk, kk)]
+    integrality = np.concatenate([np.ones(n), np.zeros(m)])
     t0 = time.perf_counter()
-    prob.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=time_limit_s, warmStart=bool(warm_start)))
+    res = milp(cost, constraints=cons, integrality=integrality, bounds=Bounds(0, 1),
+               options={"time_limit": time_limit_s, "disp": False})
     secs = time.perf_counter() - t0
-    picks = [c for c in range(n) if (x[c].value() or 0) > 0.5]
-    return {"picks": picks, "value": covered_value(C, w, picks), "status": pulp.LpStatus[prob.status],
+    picks = [] if res.x is None else [int(c) for c in np.nonzero(res.x[:n] > 0.5)[0]]
+    status = {0: "Optimal", 1: "TimeLimit", 2: "Infeasible", 3: "Unbounded"}.get(res.status, str(res.status))
+    return {"picks": picks, "value": covered_value(C, w, picks), "status": status,
             "seconds": secs, "n_vars": n + m}
 
 

@@ -1,0 +1,142 @@
+region,experiment,setting,metric,value
+Shimla,1,greedy k=5,people_newly_covered,304863.93853426405
+Shimla,1,greedy k=10,people_newly_covered,432377.32453981775
+Shimla,1,greedy k=15,people_newly_covered,475856.3605930087
+Shimla,1,greedy k=20,people_newly_covered,504796.3591629596
+Shimla,1,kmeans k=5,people_newly_covered,169466.2538260952
+Shimla,1,kmeans k=10,people_newly_covered,361433.0235638003
+Shimla,1,kmeans k=15,people_newly_covered,422384.43918211746
+Shimla,1,kmeans k=20,people_newly_covered,441848.1879155234
+Shimla,1,highest k=5,people_newly_covered,9333.139341160655
+Shimla,1,highest k=10,people_newly_covered,44297.6970844045
+Shimla,1,highest k=15,people_newly_covered,81342.12239185236
+Shimla,1,highest k=20,people_newly_covered,94743.02547380589
+Shimla,1,random k=5,people_newly_covered,81764.11727264998
+Shimla,1,random k=10,people_newly_covered,166095.5117801473
+Shimla,1,random k=15,people_newly_covered,215930.99314741016
+Shimla,1,random k=20,people_newly_covered,269192.29520480416
+Shimla,2,hata_env=rural,existing_claimed_hata,0.6971685096080291
+Shimla,2,hata_env=rural,existing_terrain,0.4552032096248585
+Shimla,2,hata_env=rural,hata_plan_claimed,0.9974004151877237
+Shimla,2,hata_env=rural,hata_plan_actual_terrain,0.7386961269544996
+Shimla,2,hata_env=rural,terrain_plan_terrain,0.9102231849163123
+Shimla,2,hata_env=rural,n_hata_picks,15.0
+Shimla,2,hata_env=rural,n_terrain_picks,15.0
+Shimla,2,hata_env=rural,overlap_picks,0.13333333333333333
+Shimla,2,hata_env=rural,overstatement_existing_pp,24.19652999831706
+Shimla,2,hata_env=rural,overstatement_plan_pp,25.87042882332241
+Shimla,2,hata_env=rural,terrain_plan_gain_over_hata_plan_pp,17.152705796181266
+Shimla,2,hata_env=suburban,existing_claimed_hata,0.4297421834360944
+Shimla,2,hata_env=suburban,existing_terrain,0.4552032096248585
+Shimla,2,hata_env=suburban,hata_plan_claimed,0.6183178036359046
+Shimla,2,hata_env=suburban,hata_plan_actual_terrain,0.7640782058000061
+Shimla,2,hata_env=suburban,terrain_plan_terrain,0.9102231849163123
+Shimla,2,hata_env=suburban,n_hata_picks,15.0
+Shimla,2,hata_env=suburban,n_terrain_picks,15.0
+Shimla,2,hata_env=suburban,overlap_picks,0.2
+Shimla,2,hata_env=suburban,overstatement_existing_pp,-2.5461026188764113
+Shimla,2,hata_env=suburban,overstatement_plan_pp,-14.576040216410146
+Shimla,2,hata_env=suburban,terrain_plan_gain_over_hata_plan_pp,14.61449791163062
+Shimla,3,30x30 km k=3,greedy_people,151785.30798331322
+Shimla,3,30x30 km k=3,ilp_people,154844.75968588563
+Shimla,3,30x30 km k=3,gap_pct,1.9758186901376165
+Shimla,3,30x30 km k=3,celf_ms,0.3201999934390187
+Shimla,3,30x30 km k=3,ilp_s,0.05718429999251384
+Shimla,3,30x30 km k=4,greedy_people,160301.24452534737
+Shimla,3,30x30 km k=4,ilp_people,164799.99754353287
+Shimla,3,30x30 km k=4,gap_pct,2.7298259012395465
+Shimla,3,30x30 km k=4,celf_ms,0.5375000037020072
+Shimla,3,30x30 km k=4,ilp_s,0.05395269999280572
+Shimla,3,30x30 km k=5,greedy_people,168186.34381591203
+Shimla,3,30x30 km k=5,ilp_people,171621.40296288254
+Shimla,3,30x30 km k=5,gap_pct,2.0015330766835815
+Shimla,3,30x30 km k=5,celf_ms,0.5636999994749203
+Shimla,3,30x30 km k=5,ilp_s,0.18707860000722576
+Shimla,3,30x30 km k=6,greedy_people,173014.60469703795
+Shimla,3,30x30 km k=6,ilp_people,176599.00579823973
+Shimla,3,30x30 km k=6,gap_pct,2.029683624208433
+Shimla,3,30x30 km k=6,celf_ms,0.8118999976431951
+Shimla,3,30x30 km k=6,ilp_s,0.24257970000326168
+Shimla,3,30x30 km k=7,greedy_people,177459.22899799468
+Shimla,3,30x30 km k=7,ilp_people,181159.30380797805
+Shimla,3,30x30 km k=7,gap_pct,2.0424426083604907
+Shimla,3,30x30 km k=7,celf_ms,0.7986999989952892
+Shimla,3,30x30 km k=7,ilp_s,0.08351009999751113
+Shimla,3,30x30 km k=8,greedy_people,181230.27286211075
+Shimla,3,30x30 km k=8,ilp_people,183643.0377545287
+Shimla,3,30x30 km k=8,gap_pct,1.3138341218484
+Shimla,3,30x30 km k=8,celf_ms,1.6117999912239611
+Shimla,3,30x30 km k=8,ilp_s,0.04881480000040028
+Shimla,3,full k=10,greedy_people,432377.32453981775
+Shimla,3,full k=10,ilp_people,435235.0986735
+Shimla,3,full k=10,gap_pct,0.656604704536034
+Shimla,3,full k=10,celf_ms,2.256199994008057
+Shimla,3,full k=10,ilp_s,0.6255151000077603
+Shimla,3,full k=15,greedy_people,475856.3605930087
+Shimla,3,full k=15,ilp_people,479865.73957646533
+Shimla,3,full k=15,gap_pct,0.8355209911412643
+Shimla,3,full k=15,celf_ms,2.219999994849786
+Shimla,3,full k=15,ilp_s,9.332585099997232
+Shimla,3,full k=20,greedy_people,504796.3591629596
+Shimla,3,full k=20,ilp_people,510615.9289050362
+Shimla,3,full k=20,gap_pct,1.1397156674207243
+Shimla,3,full k=20,celf_ms,2.8240000101504847
+Shimla,3,full k=20,ilp_s,3.3915846000018064
+Shimla,4,pure Python,seconds_per_tower,2.904888100005337
+Shimla,4,pure Python,speedup_vs_python,1.0
+Shimla,4,NumPy,seconds_per_tower,0.4816111499996623
+Shimla,4,NumPy,speedup_vs_python,6.031604750029923
+Shimla,4,Numba 1 thr,seconds_per_tower,0.023449999999866123
+Shimla,4,Numba 1 thr,speedup_vs_python,123.87582516084952
+Shimla,4,Numba 2 thr,seconds_per_tower,0.013861044999794103
+Shimla,4,Numba 2 thr,speedup_vs_python,209.57208493648835
+Shimla,4,Numba 4 thr,seconds_per_tower,0.010399855000287062
+Shimla,4,Numba 4 thr,speedup_vs_python,279.3200578205326
+Shimla,4,Numba 8 thr,seconds_per_tower,0.006175299999449635
+Shimla,4,Numba 8 thr,speedup_vs_python,470.40436906129764
+Shimla,4,Numba 16 thr,seconds_per_tower,0.003957690000243019
+Shimla,4,Numba 16 thr,speedup_vs_python,733.985759326012
+Shimla,5,"thr=-95,h=30",threshold_dbm,-95.0
+Shimla,5,"thr=-95,h=30",tower_height_m,30.0
+Shimla,5,"thr=-95,h=30",existing_hata,0.6288069831285762
+Shimla,5,"thr=-95,h=30",existing_terrain,0.40940747538707506
+Shimla,5,"thr=-95,h=30",overstatement_existing_pp,21.939950774150113
+Shimla,5,"thr=-95,h=30",hata_plan_actual,0.7119204870566996
+Shimla,5,"thr=-95,h=30",terrain_plan,0.8889348335997981
+Shimla,5,"thr=-95,h=30",terrain_plan_gain_pp,17.701434654309843
+Shimla,5,"thr=-95,h=30",picks_shared_with_default,0.5333333333333333
+Shimla,5,"thr=-100,h=30",threshold_dbm,-100.0
+Shimla,5,"thr=-100,h=30",tower_height_m,30.0
+Shimla,5,"thr=-100,h=30",existing_hata,0.6971685096080291
+Shimla,5,"thr=-100,h=30",existing_terrain,0.4552032096248585
+Shimla,5,"thr=-100,h=30",overstatement_existing_pp,24.19652999831706
+Shimla,5,"thr=-100,h=30",hata_plan_actual,0.7386961269544996
+Shimla,5,"thr=-100,h=30",terrain_plan,0.9102231849163123
+Shimla,5,"thr=-100,h=30",terrain_plan_gain_pp,17.152705796181266
+Shimla,5,"thr=-100,h=30",picks_shared_with_default,1.0
+Shimla,5,"thr=-105,h=30",threshold_dbm,-105.0
+Shimla,5,"thr=-105,h=30",tower_height_m,30.0
+Shimla,5,"thr=-105,h=30",existing_hata,0.8137405669578655
+Shimla,5,"thr=-105,h=30",existing_terrain,0.5071433898901503
+Shimla,5,"thr=-105,h=30",overstatement_existing_pp,30.659717706771517
+Shimla,5,"thr=-105,h=30",hata_plan_actual,0.6974138977922952
+Shimla,5,"thr=-105,h=30",terrain_plan,0.9291439526215538
+Shimla,5,"thr=-105,h=30",terrain_plan_gain_pp,23.173005482925856
+Shimla,5,"thr=-105,h=30",picks_shared_with_default,0.8
+Shimla,5,"thr=-100,h=40",threshold_dbm,-100.0
+Shimla,5,"thr=-100,h=40",tower_height_m,40.0
+Shimla,5,"thr=-100,h=40",existing_hata,0.7598449309231664
+Shimla,5,"thr=-100,h=40",existing_terrain,0.47314720565848656
+Shimla,5,"thr=-100,h=40",overstatement_existing_pp,28.669772526467984
+Shimla,5,"thr=-100,h=40",hata_plan_actual,0.6530298328922004
+Shimla,5,"thr=-100,h=40",terrain_plan,0.9156420444983324
+Shimla,5,"thr=-100,h=40",terrain_plan_gain_pp,26.261221160613204
+Shimla,5,"thr=-100,h=40",picks_shared_with_default,0.9333333333333333
+Shimla,6,hata,tested_recall,0.48328267477203646
+Shimla,6,hata,empty_pred_share,0.5425101214574899
+Shimla,6,hata,n_tested_tiles,658.0
+Shimla,6,hata,n_empty_populated_tiles,2470.0
+Shimla,6,terrain,tested_recall,0.3161094224924012
+Shimla,6,terrain,empty_pred_share,0.32753036437246963
+Shimla,6,terrain,n_tested_tiles,658.0
+Shimla,6,terrain,n_empty_populated_tiles,2470.0

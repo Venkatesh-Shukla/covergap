@@ -1,0 +1,5 @@
+threshold_dbm,tower_height_m,existing_hata,existing_terrain,overstatement_existing_pp,hata_plan_actual,terrain_plan,terrain_plan_gain_pp,picks_shared_with_default
+-95,30,0.6288,0.4094,21.9400,0.7119,0.8889,17.7014,0.5333
+-100,30,0.6972,0.4552,24.1965,0.7387,0.9102,17.1527,1.0000
+-105,30,0.8137,0.5071,30.6597,0.6974,0.9291,23.1730,0.8000
+-100,40,0.7598,0.4731,28.6698,0.6530,0.9156,26.2612,0.9333

@@ -1,0 +1,3 @@
+existing_claimed_hata,existing_terrain,hata_plan_claimed,hata_plan_actual_terrain,terrain_plan_terrain,n_hata_picks,n_terrain_picks,hata_env
+0.6972,0.4552,0.9974,0.7387,0.9102,15,15,rural
+0.4297,0.4552,0.6183,0.7641,0.9102,15,15,suburban
