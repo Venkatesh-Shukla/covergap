@@ -24,6 +24,7 @@ import streamlit as st  # noqa: E402
 import yaml  # noqa: E402
 from streamlit_folium import st_folium  # noqa: E402
 
+from covergap import cloud  # noqa: E402
 from covergap.config import DEPLOY_DIR, load_params, region_slug  # noqa: E402
 from covergap.evaluate.metrics import covered_share  # noqa: E402
 from covergap.optimize.placement import greedy_max_coverage  # noqa: E402
@@ -31,7 +32,8 @@ from covergap.pipeline import Scenario  # noqa: E402
 from covergap.viz.maps import coverage_map  # noqa: E402
 
 BLUE, ORANGE = "#257de0", "#f47230"
-CAN_BUILD = (ROOT / "data" / "raw" / "pop").exists()  # raw data only exists on the local machine
+CAN_BUILD = not cloud.is_cloud()  # raw data only exists on the local machine
+CLOUD_BUILD = not CAN_BUILD and cloud.cloud_ready()  # server: remote DEM + shipped population
 
 st.set_page_config(page_title="CoverGap: 4G coverage gaps in India", page_icon="📶", layout="wide")
 
@@ -92,7 +94,7 @@ def available_regions() -> list[str]:
     return sorted(names.values())
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_resource(show_spinner=False, max_entries=4)
 def base_scenario(region: str) -> Scenario:
     return Scenario.load(load_params(region))
 
@@ -217,7 +219,7 @@ with st.form("cfg", border=True):
             "District",
             regions,
             index=regions.index(default_region) if default_region in regions else 0,
-            help="Districts already prepared." + (" Add more below." if CAN_BUILD else ""),
+            help="Districts already prepared." + (" Add more below." if CAN_BUILD or CLOUD_BUILD else ""),
         )
         model = st.radio(
             "Plan new towers with",
@@ -277,6 +279,42 @@ if CAN_BUILD:
                 else:
                     status.update(label=f"Could not build {new_name} (see the log)", state="error")
 
+if CLOUD_BUILD:
+    with st.expander("➕ Add any Indian district (about 1 minute: reads satellite elevation, then builds)"):
+        table = cloud.districts()
+        have = {region_slug(r) for r in regions}
+        options = [lab for lab in table.label if region_slug(lab) not in have]
+        n1, n2 = st.columns([3, 1])
+        pick = n1.selectbox(
+            "District", options, index=None, placeholder="Type to search 700+ districts, e.g. Kinnaur",
+            label_visibility="collapsed",
+        )
+        if n2.button("Build district", width="stretch", disabled=pick is None):
+            with st.status(f"Building {pick} …", expanded=True) as status:
+                lines: list[str] = []
+                log = st.empty()
+
+                def show(msg: str) -> None:
+                    lines.append(msg)
+                    log.code("\n".join(lines[-12:]), language=None)
+
+                try:
+                    t_build = time.perf_counter()
+                    built = cloud.build_district(pick, log=show)
+                    status.update(
+                        label=f"{built} is ready ({time.perf_counter() - t_build:.0f} s): running it now",
+                        state="complete",
+                    )
+                    st.session_state.run = dict(
+                        region=built, model="terrain", k=15, thr=-100.0, height=30.0, hata_env="rural"
+                    )
+                    st.session_state.scroll = True
+                    st.query_params.update({"district": built, "model": "terrain", "k": "15", "thr": "-100"})
+                    time.sleep(1)
+                    st.rerun()
+                except Exception as exc:  # network hiccups, sea-only boxes, ...
+                    status.update(label=f"Could not build {pick}: {exc}", state="error")
+
 if go:
     st.session_state.run = dict(
         region=region, model=model, k=k, thr=float(thr), height=float(height), hata_env=hata_env
@@ -326,7 +364,7 @@ with st.status("Loading elevation and population …", expanded=True) as status:
     pop_total = float(sc.pop[m].sum())
     f1 = st.columns(4)
     fact(f1[0], people(pop_total), "people in the study area")
-    fact(f1[1], f"{m.sum() * sc.grid.cell_area_km2:,.0f} km²", "area analysed (200 m cells)")
+    fact(f1[1], f"{m.sum() * sc.grid.cell_area_km2:,.0f} km²", f"area analysed ({sc.grid.res_m:g} m cells)")
     fact(f1[2], f"{np.nanmin(sc.dem[m]):,.0f}–{np.nanmax(sc.dem[m]):,.0f} m", "elevation range")
     fact(f1[3], f"{n_sites_in}", f"existing tower sites ({tower_src})")
 
@@ -492,7 +530,8 @@ with st.expander("Method, assumptions and limitations"):
 - **Placement:** candidate sites are local hilltops at least 3 km apart; greedy (CELF) maximises newly
   covered people and is within about 1% of the exact optimum (checked with an ILP).
 - **Limitations:** the tower layer is **{tower_src}**; downlink only; no capacity or interference;
-  population is modelled (WorldPop). Results compare models and plans; they are not measured coverage.
+  population is modelled (WorldPop; districts added on the website use a 500 m copy, elevation read live
+  from the Copernicus tiles on AWS). Results compare models and plans; they are not measured coverage.
 """)
 st.markdown(
     '<p class="note">Data: Copernicus GLO-30 DEM © DLR/Airbus (EU Copernicus), WorldPop 2020 '

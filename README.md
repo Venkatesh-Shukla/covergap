@@ -11,6 +11,18 @@ terrain model reaches 90.0% (+21.3 pp).
 In the Kurukshetra plains, the same comparison differs by only 0.7 pp. Terrain matters where
 there is terrain. Full write-up: [reports/report.md](reports/report.md).
 
+**Live demo:** _link goes here after deploying (see "Deploy the website" below)_. Pick a prepared
+district or build any of India's 735 districts in about a minute, straight from satellite data.
+
+**Highlights**
+- Terrain-aware radio model: free-space loss + knife-edge diffraction over the highest ridge on a
+  Copernicus 30 m elevation profile (Earth curvature included) + a plane-earth floor + clutter,
+  compared against the distance-only Okumura-Hata baseline.
+- Greedy max-coverage (CELF) site placement, within 1% of the exact ILP optimum (HiGHS).
+- Numba-parallel path-loss kernel, 700x faster than pure Python: a whole district runs in ~1 s.
+- Works for any district: UTM zone picked automatically, elevation read live from the AWS COGs,
+  population from WorldPop, district outlines from geoBoundaries. Open data only.
+
 ## Quick start (Windows, Python 3.14)
 
 ```
@@ -72,3 +84,25 @@ calibration only writes params files and never changes this code.
 
 Maps show only the study area. Results compare models and strategies; they are not measured
 "true coverage".
+
+## Website
+
+```
+.venv/Scripts/python -m streamlit run app/streamlit_app.py
+```
+
+Locally (with `data/raw`) "Add a new district" runs the full desktop pipeline. Without `data/raw`
+(the deployed site, or `COVERGAP_CLOUD=1` locally) it builds districts with `covergap.cloud`:
+elevation through GDAL `/vsicurl/` range requests on the public Copernicus COGs, population from
+`deploy_data/india_pop_500m.tif`, synthetic towers. `deploy_data/` is made by
+`scripts/export_deploy.py` (prebuilt districts) and `scripts/export_deploy.py --cloud-data`.
+
+## Deploy the website (Streamlit Community Cloud, free)
+
+1. Push this repository to GitHub (`data/` is git-ignored; `deploy_data/` is about 50 MB).
+2. On https://share.streamlit.io choose **Create app -> Deploy a public app from GitHub**, pick the
+   repository, branch `main`, main file `app/streamlit_app.py`, and Python 3.12 under
+   *Advanced settings*. Dependencies come from `app/requirements.txt`.
+3. The first load takes a few minutes (installing packages, compiling the Numba kernels); later
+   loads take seconds.
+

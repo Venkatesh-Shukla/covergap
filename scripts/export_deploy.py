@@ -1,10 +1,15 @@
-"""Copy prepared districts into deploy_data/ so the website can run without raw data.  # claude: I/O
+"""Prepare deploy_data/ so the website runs without data/raw.  # claude: I/O
 
     .venv/Scripts/python scripts/export_deploy.py              # every built district
     .venv/Scripts/python scripts/export_deploy.py Shimla Kullu
+    .venv/Scripts/python scripts/export_deploy.py --cloud-data # India population + district table
 
-Copies dem.npy, pop.npy, sites.csv, grid.json and region.yaml (a few MB per district);
+Prebuilt districts: dem.npy, pop.npy, sites.csv, grid.json and region.yaml (a few MB each);
 path-loss caches are rebuilt on the server in seconds.
+
+--cloud-data writes what the server needs to build ANY district (covergap.cloud):
+  deploy_data/india_pop_500m.tif   WorldPop 2020 100 m, block-summed 5 x 5 (counts preserved)
+  deploy_data/districts.csv        geoBoundaries ADM2 names, bounding boxes and centroids
 """
 
 from __future__ import annotations
@@ -12,11 +17,13 @@ from __future__ import annotations
 import shutil
 import sys
 
+import numpy as np
 import yaml
 
 from covergap.config import DEPLOY_DIR, load_params, region_dir, region_slug
 
 FILES = ("dem.npy", "pop.npy", "sites.csv", "grid.json")
+POP_FACTOR = 5  # 100 m -> 500 m
 
 
 def export(name: str) -> int:
@@ -44,8 +51,61 @@ def export(name: str) -> int:
     return size
 
 
+def export_population(factor: int = POP_FACTOR) -> None:
+    """Block-sum the India-wide 100 m WorldPop raster into a compact COG (people per pixel)."""
+    import rasterio
+    from rasterio.windows import Window
+
+    cfg = load_params()
+    src_path = cfg.paths.raw_dir / "pop" / "ind_ppp_2020_constrained.tif"
+    dst_path = DEPLOY_DIR / f"india_pop_{100 * factor}m.tif"
+    with rasterio.open(src_path) as src:
+        ny, nx = src.height // factor, src.width // factor
+        profile = dict(driver="GTiff", dtype="float32", count=1, width=nx, height=ny, crs=src.crs,
+                       transform=src.transform * src.transform.scale(factor, factor), nodata=None,
+                       compress="deflate", predictor=3, zlevel=9, tiled=True,
+                       blockxsize=256, blockysize=256)
+        out = np.zeros((ny, nx), dtype=np.float32)
+        strip = 200  # output rows per read
+        for r0 in range(0, ny, strip):
+            rows = min(strip, ny - r0)
+            a = src.read(1, window=Window(0, r0 * factor, nx * factor, rows * factor))
+            a = np.where((a == src.nodata) | ~np.isfinite(a) | (a < 0), 0, a).astype(np.float64)
+            out[r0:r0 + rows] = a.reshape(rows, factor, nx, factor).sum(axis=(1, 3))
+    with rasterio.open(dst_path, "w", **profile) as dst:
+        dst.write(out, 1)
+        dst.build_overviews([2, 4, 8], rasterio.enums.Resampling.average)
+    print(f"  population: {dst_path}  {ny} x {nx}, {out.sum() / 1e6:,.1f} M people, "
+          f"{dst_path.stat().st_size / 1e6:.1f} MB")
+
+
+def export_districts() -> None:
+    """districts.csv: one row per ADM2 district, with a unique label for duplicate names."""
+    import geopandas as gpd
+
+    cfg = load_params()
+    g = gpd.read_file(cfg.paths.boundaries_file).to_crs(4326)
+    b = g.geometry.bounds
+    c = g.geometry.representative_point()
+    df = g[["shapeName"]].rename(columns={"shapeName": "name"}).assign(
+        lon_min=b.minx.round(5), lat_min=b.miny.round(5), lon_max=b.maxx.round(5),
+        lat_max=b.maxy.round(5), lon=c.x.round(3), lat=c.y.round(3))
+    dup = df.name.duplicated(keep=False)
+    df["label"] = df.name
+    df.loc[dup, "label"] = df[dup].apply(lambda r: f"{r['name']} ({r.lat:.1f}°N {r.lon:.1f}°E)", axis=1)
+    df = df.sort_values("label").reset_index(drop=True)
+    path = DEPLOY_DIR / "districts.csv"
+    df.to_csv(path, index=False)
+    print(f"  districts: {path}  {len(df)} rows ({int(dup.sum())} with duplicate names)")
+
+
 def main(argv=None) -> int:
     names = list(argv if argv is not None else sys.argv[1:])
+    if "--cloud-data" in names:
+        DEPLOY_DIR.mkdir(exist_ok=True)
+        export_districts()
+        export_population()
+        return 0
     if not names:
         root = load_params().paths.processed_dir
         for d in sorted(root.iterdir()):
