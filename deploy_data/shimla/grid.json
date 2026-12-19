@@ -23,6 +23,6 @@
   "config_file": "C:\\Users\\venka\\Desktop\\Simulation\\config.yaml",
   "pop_file": "ind_ppp_2020_constrained.tif",
   "pop_total_change": 0.0006307642501675162,
-  "towers_source": "synthetic",
-  "n_sites": 40
+  "towers_source": "opencellid",
+  "n_sites": 408
 }

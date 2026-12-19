@@ -17,9 +17,15 @@ CoverGap is an open-data simulator that works for any Indian district. It:
 
 and backs each step with experiments.
 
-**Claim.** In hill districts, terrain-blind planning overstates coverage and puts towers in
-the wrong places. Terrain-aware, population-weighted placement corrects this. It uses only
-open data and runs on a laptop in seconds for any district.
+**Claim.** In hill districts, terrain-blind planning puts new towers in the wrong places and
+overstates what they will cover. Terrain-aware, population-weighted placement corrects this.
+It uses only open data and runs on a laptop in seconds for any district.
+
+With the real (OpenCelliD) tower network, the error shows up mainly in *planning*, not in the
+headline coverage of today's network. Hata's errors in the hills go both ways (it misses
+hilltop line-of-sight and ignores ridge shadows), so they nearly cancel in a district-wide
+population total. They do not cancel in *where* the coverage is, and that is what tower
+placement depends on.
 
 **What is new.**
 
@@ -42,7 +48,7 @@ open data and runs on a laptop in seconds for any district.
 | Population 2020 | WorldPop constrained, UN-adjusted | 100 m | CC BY 4.0 |
 | Mobile speed-test tiles 2025-Q3 | Ookla Open Data | zoom-16 tiles (~520 m) | CC BY-NC-SA 4.0 |
 | District boundaries (bbox lookup only) | geoBoundaries ADM2 | vector | CC BY 4.0 |
-| Tower sites | OpenCelliD (CC BY-SA 4.0); **synthetic stand-in in this run** | - | - |
+| Tower sites (LTE cells, MCC 404/405) | OpenCelliD India export, Kaggle mirror (cells last seen 2014-2023) | cell positions, clustered to sites | CC BY-SA 4.0 |
 
 All layers are resampled onto one UTM grid at 200 m. The UTM zone comes from the bbox centre
 and is never hard-coded. The grid covers the study bbox **plus 15 km on every side**, so
@@ -50,10 +56,14 @@ towers and terrain just outside still count. Results are reported only inside th
 Population is resampled with a *sum*, not a mean, so totals are preserved: Shimla
 3,320,575 → 3,322,670 people on the buffered grid (+0.06%).
 
-**Towers.** OpenCelliD needs a personal token. For this run, 40 synthetic sites were drawn in
-proportion to population with at least 2 km spacing (fixed seed). Every result below is
-therefore a *comparison between models and strategies on the same network*, not a statement
-about any real operator's coverage (see §7).
+**Towers.** OpenCelliD's current export no longer contains Indian cells (it keeps only cells
+seen in the last 18 months), so the last public India export (a Kaggle mirror, cells last
+seen 2014-2023) was used. LTE cells within 300 m of each other are merged into one site
+(single-linkage clustering). This gives **408 sites** on the buffered Shimla grid, 436 for
+Kurukshetra and 822 for Solan. All operators are pooled, so "covered" means "covered by at
+least one operator". Positions are crowd-sourced estimates, so every result below is still a
+*comparison between models and strategies on the same network* (see §7). Where a district has
+no cells, the pipeline falls back to population-weighted synthetic sites.
 
 ## 3. Propagation models
 
@@ -102,7 +112,7 @@ cell-wise maximum RSRP over all towers.
 
 **Candidates.** A candidate is a local high point: the highest cell within a 1 km window,
 inside the study area. Candidates are kept at least 3 km apart and at least 3 km from
-existing sites, which gives 170 candidates for Shimla and 180 for Kurukshetra.
+existing sites, which gives 150 candidates for Shimla, 156 for Kurukshetra and 159 for Solan.
 
 **Placement as weighted maximum coverage.** The matrix C (candidates × uncovered populated
 cells) is a sparse boolean matrix. The objective is f(S) = Σ_t pop_t · [S covers t], which is
@@ -119,50 +129,65 @@ Baselines:
 - the exact **ILP** optimum, solved with HiGHS through `scipy.optimize.milp`.
 
 Before the ILP is solved, cells covered by exactly the same set of candidates are merged into
-one variable. This roughly halves its size: 5,975 cells become 2,913 classes.
+one variable, which shrinks the Shimla instance to 2,328 classes.
 
-## 5. Experiments and results (Shimla hill district; Kurukshetra plains control)
+## 5. Experiments and results (Shimla and Solan hill districts; Kurukshetra plains control)
 
 Study areas:
 
 - **Shimla:** 60 × 60 km, 1.05 M people, elevations from 306 to 3,641 m.
 - **Kurukshetra district:** 67 × 43 km, 1.80 M people, elevations from 232 to 323 m. It runs
   through the same code with `--district Kurukshetra`, with no code changes.
+- **Solan district:** a second, lower hill district (1.89 M people in the study area), also
+  built with `--district Solan`.
+
+All experiments use the real OpenCelliD network described in §2.
 
 ### Exp 2: Is terrain-blind planning wrong in a hill district? (the main claim)
 
-Shares are of people inside the study area with RSRP ≥ −100 dBm. Each row places the same
-budget of 15 new sites.
+Shares are of people inside the study area with RSRP ≥ −100 dBm. Each plan adds the same
+budget of 15 new sites to the existing network.
 
-| | Shimla (hills) | Kurukshetra (plains) |
-|---|---|---|
-| Existing network, Hata claims | 69.7% | 73.1% |
-| Existing network, terrain model | 41.7% | 62.9% |
-| **Overstatement by Hata** | **28.0 pp** | 10.1 pp |
-| +15 Hata-planned sites, Hata claims | 99.7% | 99.7% |
-| +15 Hata-planned sites, terrain model | 68.7% | 97.4% |
-| +15 terrain-planned sites, terrain model | 90.0% | 98.1% |
-| **Gain from planning with terrain** | **+21.3 pp** | +0.7 pp |
-| Sites the two plans share | 20% | 53% |
+| | Shimla (hills) | Solan (hills) | Kurukshetra (plains) |
+|---|---|---|---|
+| Existing network, Hata claims | 52.8% | 83.0% | 84.3% |
+| Existing network, terrain model | 50.0% | 82.9% | 78.0% |
+| Overstatement by Hata (people) | 2.8 pp | 0.1 pp | 6.3 pp |
+| Overstatement by Hata (area) | **13.6 pp** (43.4 vs 29.8%) | **13.3 pp** (68.8 vs 55.5%) | 7.0 pp (73.6 vs 66.6%) |
+| +15 Hata-planned sites, Hata claims | 99.96% | 100% | 100% |
+| +15 Hata-planned sites, terrain model | 79.0% | 93.3% | 99.3% |
+| **Overstatement of the Hata plan** | **21.0 pp** | 6.7 pp | 0.7 pp |
+| +15 terrain-planned sites, terrain model | 93.5% | 99.0% | 99.7% |
+| **Gain from planning with terrain** | **+14.5 pp** | +5.6 pp | +0.4 pp |
+| Sites the two plans share | 20% | 0% | 20% |
 
 ![Exp 2 Shimla](figures/shimla/exp2_claimed_vs_actual.png)
 
-**Finding 1.** In the hill district, Hata claims 15 new towers would bring coverage to 99.7%.
-The terrain model gives 68.7% for those same towers: an overstatement of 31 pp. Placing the
-same 15 towers with the terrain model reaches 90.0% (+21.3 pp). In the plains, both
-planners pick almost equally good sites (+0.7 pp).
+**Finding 1 (planning).** In Shimla, Hata claims that 15 new towers bring coverage to almost
+100%. The terrain model gives 79.0% for those same towers, an overstatement of 21 pp. Placing
+the same 15 towers with the terrain model reaches 93.5% (+14.5 pp). Solan, a lower hill
+district, shows the same effect at a smaller size (+5.6 pp). In the plains both planners pick
+almost equally good sites (+0.4 pp). The effect grows with relief: plains < Solan < Shimla.
 
-**Finding 2 (the shape of the error).** In the plains, the two models differ only by a thin,
-uniform ring at the cell edge (`figures/kurukshetra/s02_disagreement.png`). That is a range
-offset of about 6.4 km against 7.7 km, which a single calibrated constant would remove. In
-Shimla, the disagreement follows the valleys and ridges
-(`figures/shimla/exp2_disagreement_hata_plan.png`): 329 k people are "covered" only according
-to Hata, and their pattern is terrain shadow. No constant fixes that.
+**Finding 2 (the shape of the error).** In the plains, the terrain model never covers anyone
+Hata misses (0 people). The two models differ only by a thin, uniform ring at the cell edge
+(`figures/kurukshetra/s02_disagreement.png`), which a single calibrated constant would remove.
+In Shimla the errors go both ways and follow the valleys and ridges
+(`figures/shimla/s02_disagreement.png`): 108 k people are covered only according to Hata
+(ridge shadow), and 78 k only according to the terrain model (line of sight from high sites
+beyond Hata's range). No constant fixes that.
 
-**Hata class sensitivity.** With the *suburban* Hata class, Shimla's aggregate coverage
-happens to match the terrain model (43.0% against 41.7%). Even so, Hata-planned sites reach
-only 74.9% against 90.0% for terrain-planned sites (+15.1 pp). A terrain-blind model can
-match the total and still put towers in the wrong places.
+**Finding 3 (why the network total looks fine).** Because these two errors cancel, Hata's
+population-weighted total for the *existing* network is close to the terrain model's (2.8 pp
+in Shimla, 0.1 pp in Solan). Real towers sit in the towns, where both models agree. The
+coverage *area* is still overstated by about 13 pp in both hill districts, twice the plains
+figure. New towers go exactly where the existing network does not reach, in the terrain
+Hata cannot see, which is why the planning error is large even when the total looks right.
+
+**Hata class sensitivity.** With the *suburban* Hata class, Hata *under*states existing
+coverage in all three districts (35.8% against 50.0% in Shimla). Its plan still loses to the
+terrain plan: 81.9% against 93.5% in Shimla (+11.7 pp), +5.4 pp in Solan. A terrain-blind
+model can be tuned to any total and still put towers in the wrong places.
 
 ![Shimla disagreement](figures/shimla/exp2_disagreement_hata_plan.png)
 
@@ -172,12 +197,13 @@ People newly covered at k = 15:
 
 | Strategy | People newly covered |
 |---|---|
-| greedy | **504.8 k** |
-| k-means | 438.9 k |
-| random | 217.3 k ± 42.3 k |
-| highest point | 96.5 k |
+| greedy | **455.3 k** |
+| k-means | 418.3 k |
+| random | 245.4 k ± 63.4 k |
+| highest point | 83.0 k |
 
-Greedy leads at every k from 1 to 20. Plain "build on the highest hill" placement is the
+Greedy leads at every k from 1 to 20 (Kurukshetra: greedy 389.8 k, k-means 382.0 k,
+random 212.4 k, highest point 19.9 k). Plain "build on the highest hill" placement is the
 worst, because the highest peaks are far from where people live.
 
 ![Exp 1](figures/shimla/exp1_strategies.png)
@@ -185,13 +211,15 @@ worst, because the highest peaks are far from where people live.
 ### Exp 3: How close is greedy to the optimum?
 
 The exact ILP (HiGHS) was solved for a 30 × 30 km sub-window (k = 3–8) and for the full
-problem (170 candidates, 5,975 cells; k = 10, 15, 20):
+problem (150 candidates, 2,328 merged cell classes; k = 10, 15, 20):
 
-- On the sub-window, greedy is optimal for k ≤ 6 and within 0.1% for k = 7 and 8.
-- On the full instance, greedy is within **0.6–1.0%** of the optimum (k = 15: 504.8 k against
-  509.9 k).
+- On the sub-window, greedy is optimal for k ≤ 5 and within 0.2% for k = 6 to 8.
+- On the full instance, greedy is within **0.6–1.1%** of the optimum (k = 15: 455.3 k against
+  458.7 k).
+- In Kurukshetra the worst gap is 4.8% (k = 3 on the sub-window, k = 10 on the full
+  instance).
 
-That is far above the 63% worst-case guarantee. Greedy takes about 2 ms; the ILP takes 1–2 s.
+That is far above the 63% worst-case guarantee. Greedy takes about 3 ms; the ILP takes 1–2 s.
 
 ### Exp 4: Does the HPC work pay off?
 
@@ -200,15 +228,15 @@ laptop:
 
 | Implementation | Time per tower | Speedup |
 |---|---|---|
-| pure Python | 3,652 ms | 1× |
-| NumPy (vectorised) | 566 ms | 6.5× |
-| Numba, 1 thread | 33.9 ms | 108× |
-| Numba, 4 threads | 11.5 ms | 317× |
-| Numba, 16 threads | 5.2 ms | **702×** |
+| pure Python | 3,508 ms | 1× |
+| NumPy (vectorised) | 524 ms | 6.7× |
+| Numba, 1 thread | 29.4 ms | 119× |
+| Numba, 4 threads | 12.9 ms | 272× |
+| Numba, 16 threads | 5.1 ms | **694×** |
 
-The full district (210 towers) takes **1.1 s** with Numba against about 13 min in pure
-Python. Numba was warmed up before timing, and each figure is the best of 3 runs. Scaling
-from 1 to 16 threads is 6.5×. Each window is small (about 23 k cells), so thread start-up and
+The full Shimla network (408 sites) takes about **2 s** with Numba against about 24 min in
+pure Python. Numba was warmed up before timing, and each figure is the best of 3 runs.
+Scaling from 1 to 16 threads is 5.8×. Each window is small (about 23 k cells), so thread start-up and
 memory bandwidth limit further gains.
 
 ![Exp 4](figures/shimla/exp4_speedup.png)
@@ -217,16 +245,17 @@ memory bandwidth limit further gains.
 
 Shimla:
 
-| Threshold | Mast | Hata overstatement | Terrain-plan gain | Sites shared with default |
+| Threshold | Mast | Hata overstatement, existing (people) | Terrain-plan gain | Sites shared with default |
 |---|---|---|---|---|
-| −95 dBm | 30 m | 26.1 pp | +19.5 pp | 80% |
-| −100 dBm | 30 m | 28.0 pp | +21.3 pp | 100% |
-| −105 dBm | 30 m | 32.8 pp | +23.6 pp | 67% |
-| −100 dBm | 40 m | 31.9 pp | +29.4 pp | 93% |
+| −95 dBm | 30 m | −1.5 pp | +12.4 pp | 93% |
+| −100 dBm | 30 m | 2.8 pp | +14.5 pp | 100% |
+| −105 dBm | 30 m | 14.4 pp | +21.5 pp | 67% |
+| −100 dBm | 40 m | 6.2 pp | +16.2 pp | 93% |
 
-The direction and size of the finding hold in every setting. The greedy picks are largely
-stable (67–100% of sites shared). In Kurukshetra the planning gain stays between 0.7 and
-2.5 pp.
+The **planning gain** holds in every setting (+12 to +21 pp in Shimla against +0.4 to +2.0 pp
+in Kurukshetra), and the greedy picks are largely stable (67–100% of sites shared). The
+existing-network overstatement is *not* robust: it ranges from −1.5 to +14.4 pp depending on
+the threshold. That is why the claim rests on planning, not on the network total.
 
 ### Exp 6: Validation against Ookla speed tests (proxy)
 
@@ -235,16 +264,21 @@ tiles are weak negatives, so their predicted-covered share is reported separatel
 
 | Region | Model | Tested-tile recall | Empty populated tiles predicted covered |
 |---|---|---|---|
-| Shimla | Hata | 48.3% (n = 658) | 54.3% (n = 2,470) |
-| Shimla | terrain | 20.5% | 26.1% |
-| Kurukshetra | Hata | 77.0% (n = 783) | 66.1% (n = 8,319) |
-| Kurukshetra | terrain | 66.4% | 56.4% |
+| Shimla | Hata | 75.5% (n = 658) | 48.9% (n = 2,470) |
+| Shimla | terrain | 72.2% | 44.4% |
+| Solan | Hata | 93.1% (n = 1,274) | 78.1% (n = 4,014) |
+| Solan | terrain | 91.9% | 76.9% |
+| Kurukshetra | Hata | 85.8% (n = 783) | 76.7% (n = 8,319) |
+| Kurukshetra | terrain | 81.5% | 69.5% |
 
-**How to read this honestly.** The towers are synthetic, so this mostly measures how far the
-synthetic network is from the real one, which has far more sites. That is why both models
-have low recall in Shimla. The terrain model is the more conservative of the two: lower
-recall, but also fewer predicted-covered empty tiles. This experiment becomes meaningful once
-real OpenCelliD sites are loaded, and the same function is the objective for Phase 2
+**How to read this honestly.** With the real network, both models predict coverage in most
+tiles where people actually ran speed tests (72–93%). The terrain model is slightly more
+conservative everywhere: about 1–4 pp lower recall, and 1–7 pp fewer empty populated tiles
+predicted covered. At this level Ookla cannot separate the two models: the tests cluster in
+towns and along roads, exactly where Hata and the terrain model agree, and an untested tile is
+only a weak negative. Exp 6 therefore shows that both models are plausible against the real
+network; it does not rank them. The disagreement that matters for planning (Exp 2) lies
+mostly in tiles with few or no tests. The same score is the objective for Phase 2
 calibration (§8).
 
 ## 6. Software
@@ -253,7 +287,7 @@ calibration (§8).
   (pathloss, terrain, coverage), optimize, evaluate, viz, pipeline.
 - `scripts/s01..s05`: the pipeline stages.
 - `app/streamlit_app.py`: a what-if explorer (number of towers, threshold, planning model).
-- 112 unit tests, all passing. They include the hand values above, agreement between the
+- 117 unit tests, all passing. They include the hand values above, agreement between the
   three kernels, CELF = greedy, ILP ≥ greedy ≥ (1 − 1/e)·ILP, Ookla tile maths and the
   params hook.
 - A full run (layers → coverage → placement → all experiments) for one district takes under
@@ -261,8 +295,10 @@ calibration (§8).
 
 ## 7. Limitations (stated up front)
 
-- **Towers are synthetic** in this run. OpenCelliD positions are themselves estimates, sparse
-  in remote areas, and pool all operators ("covered by any operator").
+- **Tower data is old and approximate.** The OpenCelliD India cells were last seen 2014-2023,
+  so newer sites (especially recent hill-area rollouts) are missing and some removed ones may
+  remain. Positions are crowd-sourced estimates, sparse in remote areas, and all operators are
+  pooled ("covered by any operator").
 - **Downlink only.** In practice the uplink (about 23 dBm phones) often limits the cell edge.
   The stricter thresholds in Exp 5 partly cover this.
 - **Coverage, not capacity.** Interference, SINR and load are not modelled.
@@ -284,7 +320,7 @@ calibration (§8).
   similar districts (k-NN on terrain and land-cover features, leave-one-region-out). The hook
   is already in place: Phase 2 only writes `params/<region>.yaml` and calls
   `score_against_ookla(region, params)`.
-- Real OpenCelliD towers, split by operator (MNC).
+- Split the OpenCelliD network by operator (MNC) and plan per operator.
 - Deygout multi-edge diffraction, land-cover clutter (ESA WorldCover), slope and road filters
   for candidate sites, uplink budget, and a 100 m final run.
 

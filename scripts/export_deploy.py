@@ -10,6 +10,7 @@ path-loss caches are rebuilt on the server in seconds.
 --cloud-data writes what the server needs to build ANY district (covergap.cloud):
   deploy_data/india_pop_500m.tif   WorldPop 2020 100 m, block-summed 5 x 5 (counts preserved)
   deploy_data/districts.csv        geoBoundaries ADM2 names, bounding boxes and centroids
+  deploy_data/india_lte_cells.csv.gz  OpenCelliD India LTE cells (if data/raw/towers has them)
 """
 
 from __future__ import annotations
@@ -99,12 +100,35 @@ def export_districts() -> None:
     print(f"  districts: {path}  {len(df)} rows ({int(dup.sum())} with duplicate names)")
 
 
+def export_towers() -> None:
+    """India LTE cells (lon, lat, mcc, net, samples) for server builds; CC BY-SA 4.0 like the source."""
+    from covergap.data.towers import filter_cells, opencellid_files, read_opencellid
+
+    cfg = load_params()
+    files = opencellid_files(cfg.paths.raw_dir / "towers", cfg.towers.mcc)
+    if not files:
+        print("  towers: no OpenCelliD files in data/raw/towers, skipped (server uses synthetic towers)")
+        return
+    cells = filter_cells(read_opencellid(files), (60.0, 0.0, 100.0, 40.0), cfg.towers.radio)
+    cells = cells.drop(columns="radio").round({"lon": 5, "lat": 5})
+    path = DEPLOY_DIR / "india_lte_cells.csv.gz"
+    cells.to_csv(path, index=False, compression={"method": "gzip", "compresslevel": 9})
+    (DEPLOY_DIR / "TOWERS_LICENSE.md").write_text(
+        "india_lte_cells.csv.gz: LTE cells with MCC 404/405, filtered from an OpenCelliD export of India\n"
+        "(cells last seen 2014-2023). Data (c) OpenCelliD contributors, https://opencellid.org,\n"
+        "licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This derived\n"
+        "file is shared under the same licence.\n", encoding="utf-8")
+    print(f"  towers: {path}  {len(cells):,} LTE cells, {path.stat().st_size / 1e6:.1f} MB")
+
+
 def main(argv=None) -> int:
     names = list(argv if argv is not None else sys.argv[1:])
     if "--cloud-data" in names:
         DEPLOY_DIR.mkdir(exist_ok=True)
         export_districts()
-        export_population()
+        export_towers()
+        if "--skip-pop" not in names:
+            export_population()
         return 0
     if not names:
         root = load_params().paths.processed_dir

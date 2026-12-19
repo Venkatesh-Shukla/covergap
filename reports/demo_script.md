@@ -8,33 +8,41 @@ can't see it. CoverGap works for any district, uses only open data and runs on a
 
 - Turn on the terrain RSRP layer, then the Hata one: the Hata coverage is clean circles, the
   terrain coverage is broken by valleys.
-- Turn on "Hata says covered, terrain says not": 301 k people.
+- Turn on "Hata says covered, terrain says not": about 108 k people in ridge shadow. Note
+  that the reverse layer exists too (about 78 k people reached by line of sight from high
+  sites beyond Hata's range): the errors go both ways.
 - Turn on "people without usable signal" (orange): that is who we want to reach.
 
 **1:30 Greedy picks (60 s).**
 
 - Run `streamlit run app/streamlit_app.py` and move the k slider 1 → 15. The sites appear in
-  order with the people each one adds. Site 1 alone adds 83 k people.
-- Mention that greedy is within 1% of the exact ILP optimum (Exp 3) and 2.3× better than
+  order with the people each one adds. Site 1 alone adds about 103 k people.
+- Mention that greedy is within 1% of the exact ILP optimum (Exp 3) and 1.9× better than
   random (Exp 1).
 
 **2:30 The main result (60 s).** Show `figures/shimla/exp2_claimed_vs_actual.png`.
 
-- Hata-planned towers claim 99.7% coverage, but the terrain model gives 68.7%. Terrain-planned
-  towers reach 90%, a gain of +21 pp with the same 15 towers.
-- Then the control: in Kurukshetra the same comparison is +0.7 pp. Show the two disagreement
-  maps side by side: a uniform ring in the plains, valley-shaped shadows in the hills.
+- This runs on the real OpenCelliD network (408 sites in the Shimla grid).
+- Hata-planned towers claim ~100% coverage, but the terrain model gives 79%. Terrain-planned
+  towers reach 93.5%, a gain of +14.5 pp with the same 15 towers.
+- Then the control: Solan (lower hills) +5.6 pp, Kurukshetra plains +0.4 pp. The effect grows
+  with relief. Show the two disagreement maps side by side: a uniform ring in the plains,
+  valley-shaped shadows in the hills.
+- Pre-empt the obvious question: for today's network Hata's population total is close (52.8%
+  vs 50.0%), because its two errors cancel and towers sit in towns. But the covered *area* is
+  overstated by 13.6 pp, and new towers go exactly into that terrain.
 
 **3:30 Complexity (45 s).** Show `exp4_speedup.png`.
 
-- A Numba parallel kernel is 700× faster than pure Python: a whole district takes 1 s instead
-  of 13 min.
+- A Numba parallel kernel is ~700× faster than pure Python: the whole 408-site network takes
+  about 2 s instead of about 24 min.
 - Max coverage is submodular, so CELF lazy greedy carries a (1 − 1/e) guarantee.
 - The ILP is exact with HiGHS, after collapsing cells that share the same covering set.
 
 **4:15 Honesty and next step (45 s).**
 
-- The towers are synthetic: real OpenCelliD sites need a token. Ookla is a proxy, so we report
-  comparisons, not absolute coverage.
+- The towers are real but old (OpenCelliD India cells last seen 2014-2023, all operators
+  pooled). Ookla is a proxy: both models catch 72-93% of tested tiles, and it cannot rank them
+  because tests cluster where they agree. So we report comparisons, not absolute coverage.
 - Next is Phase 2: learning parameters from Ookla per region through the
   `load_params` / `score_against_ookla` hook, which is already built.

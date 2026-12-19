@@ -141,3 +141,15 @@ def test_build_sites_uses_opencellid_when_present(tmp_path, grid, pop):
         f.write(rows)
     s = build_sites(grid, pop, tmp_path, TowersCfg(), seed=1)
     assert len(s) == 2 and sorted(s.n_cells.tolist()) == [1, 2]
+
+
+def test_read_opencellid_accepts_kaggle_headers(tmp_path):
+    # claude: the Kaggle India mirror renames lon -> long, net -> mnc, samples -> sample
+    from covergap.data.towers import read_opencellid
+
+    p = tmp_path / "404.csv"
+    p.write_text("radio,mcc,mnc,lac,cid,changeable_0,long,lat,range,sample,changeable_1,created,"
+                 "updated,avgsignal\nLTE,404,45,1,2,0,77.1,31.1,1000,3,1,0,0,0\n")
+    df = read_opencellid([p])
+    assert list(df.columns) == ["radio", "mcc", "net", "lon", "lat", "samples"]
+    assert df.lon.iloc[0] == 77.1 and df.net.iloc[0] == 45

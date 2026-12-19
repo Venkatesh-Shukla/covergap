@@ -4,11 +4,11 @@ CoverGap is an open-data simulator that, for any Indian district, predicts 4G do
 with a terrain-aware propagation model. It overlays population to find who has no usable
 signal, and picks new tower sites that cover the most uncovered people.
 
-**Headline result (Shimla hills, 15 new towers).** Terrain-blind Hata planning claims 99.7%
-coverage. The terrain model gives 68.7% for those same towers. Placing the 15 towers with the
-terrain model reaches 90.0% (+21.3 pp).
+**Headline result (Shimla hills, real OpenCelliD network + 15 new towers).** Terrain-blind
+Hata planning claims ~100% coverage. The terrain model gives 79.0% for those same towers.
+Placing the 15 towers with the terrain model reaches 93.5% (+14.5 pp).
 
-In the Kurukshetra plains, the same comparison differs by only 0.7 pp. Terrain matters where
+In Solan (lower hills) the gain is +5.6 pp; in the Kurukshetra plains only +0.4 pp. Terrain matters where
 there is terrain. Full write-up: [reports/report.md](reports/report.md).
 
 **Live demo:** _link goes here after deploying (see "Deploy the website" below)_. Pick a prepared
@@ -19,7 +19,7 @@ district or build any of India's 735 districts in about a minute, straight from 
   Copernicus 30 m elevation profile (Earth curvature included) + a plane-earth floor + clutter,
   compared against the distance-only Okumura-Hata baseline.
 - Greedy max-coverage (CELF) site placement, within 1% of the exact ILP optimum (HiGHS).
-- Numba-parallel path-loss kernel, 700x faster than pure Python: a whole district runs in ~1 s.
+- Numba-parallel path-loss kernel, ~700x faster than pure Python: a whole district runs in ~2 s.
 - Works for any district: UTM zone picked automatically, elevation read live from the AWS COGs,
   population from WorldPop, district outlines from geoBoundaries. Open data only.
 
@@ -78,9 +78,11 @@ calibration only writes params files and never changes this code.
 - Ookla® Open Data, speedtest tiles: CC BY-NC-SA 4.0 (non-commercial).
 - geoBoundaries ADM2: CC BY 4.0. Used only to look up a district's bbox; no boundaries are
   drawn.
-- OpenCelliD: CC BY-SA 4.0. It needs a free token: put `404.csv.gz` and `405.csv.gz` in
+- OpenCelliD: CC BY-SA 4.0. The current export has no Indian cells, so the last public India
+  export (Kaggle mirror, cells last seen 2014-2023) is used: put `404.csv` and `405.csv` in
   `data/raw/towers/` and rerun from s01. Without them, s01 uses population-weighted synthetic
-  sites.
+  sites. `deploy_data/india_lte_cells.csv.gz` is a derived file under the same licence
+  (`deploy_data/TOWERS_LICENSE.md`).
 
 Maps show only the study area. Results compare models and strategies; they are not measured
 "true coverage".
@@ -94,7 +96,8 @@ Maps show only the study area. Results compare models and strategies; they are n
 Locally (with `data/raw`) "Add a new district" runs the full desktop pipeline. Without `data/raw`
 (the deployed site, or `COVERGAP_CLOUD=1` locally) it builds districts with `covergap.cloud`:
 elevation through GDAL `/vsicurl/` range requests on the public Copernicus COGs, population from
-`deploy_data/india_pop_500m.tif`, synthetic towers. `deploy_data/` is made by
+`deploy_data/india_pop_500m.tif`, towers from `deploy_data/india_lte_cells.csv.gz` (synthetic
+only where a district has no cells). `deploy_data/` is made by
 `scripts/export_deploy.py` (prebuilt districts) and `scripts/export_deploy.py --cloud-data`.
 
 ## Deploy the website (Streamlit Community Cloud, free)

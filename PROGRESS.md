@@ -13,7 +13,7 @@ Region: Shimla (change with --district)
 - [x] S6 Evaluation   3 h      done (Claude)      Exp 1-6 + Phase 2 hook done
 - [x] S7 Map/app      2 h      done (Claude)      Folium + Streamlit both done
 - [x] S8 Report       1.5 h    done (Claude)      reports/report.md, README, demo script
-- [ ] Buffer          1 h      open: OpenCelliD real towers (needs token)
+- [x] Buffer          1 h      done: real OpenCelliD towers (Kaggle India mirror), all regions rerun
 
 Phase 2 (calibration research): separate project after submission.
 
@@ -38,13 +38,15 @@ Phase 2 (calibration research): separate project after submission.
 - Decision: figures and tables go to reports/figures/<region>/; s01 writes data/processed/<region>/region.yaml so that load_params(<region>) finds a district's bbox (this fixed a bug where Ookla tiles were cut from Shimla's bbox for Kurukshetra).
 - Decision: Experiment 6 is reported but not used as evidence while towers are synthetic: it mainly measures synthetic vs real network density.
 - Decision (2026-12-18): the website builds ANY district on the server (covergap.cloud): Copernicus COGs read over HTTP, a shipped 500 m WorldPop copy (40 MB) and a 735-row district table, synthetic towers. Big districts coarsen the grid in 50 m steps to stay under 1.5 M cells. Kodagu builds and simulates in 18 s, Kinnaur (9 tiles) in ~55 s on home internet.
-## Findings (one line per experiment)
-- Exp 1 (Shimla, k=15): greedy covers 505 k new people, k-means 439 k, random 217 k +- 42 k, highest point 96 k. Greedy leads at every k from 1 to 20.
-- Exp 2 (main claim): in Shimla, Hata claims 69.7% for the existing network against 41.7% from the terrain model (+28 pp). 15 Hata-planned sites claim 99.7% but get 68.7%; terrain-planned sites get 90.0% (+21.3 pp). In the Kurukshetra plains: +10.1 pp overstatement (a uniform range ring) and only +0.7 pp from planning with terrain. With suburban Hata the Shimla aggregate matches (43.0 vs 41.7%) but placement still loses 15.1 pp.
-- Exp 3: greedy is optimal for k <= 6 on a 30x30 km window and within 0.6-1.0% of the HiGHS ILP optimum on the full 170 x 5,975 instance (k = 10/15/20); the ILP takes 1-2 s.
-- Exp 4: per tower, pure Python 3.65 s, NumPy 0.57 s (6.5x), Numba 1 thread 34 ms (108x), 16 threads 5.2 ms (702x). A full district takes 1.1 s instead of about 13 min.
-- Exp 5: across thresholds -95/-100/-105 dBm and a 40 m mast, the overstatement is 26-33 pp and the terrain-planning gain 19.5-29.4 pp; 67-100% of greedy picks are unchanged.
-- Exp 6 (Ookla 2025-Q3, synthetic towers): tested-tile recall Shimla Hata 48% / terrain 21%; Kurukshetra 77% / 66%. The terrain model is more conservative. Not evidence until real towers are loaded.
+- Decision (2026-12-19): real towers from the last public OpenCelliD India export (Kaggle mirror, cells last seen 2014-2023), because the live export has no MCC 404/405 cells. LTE cells within 300 m -> one site: Shimla 408, Kurukshetra 436, Solan 822 sites. Shipped to the website as deploy_data/india_lte_cells.csv.gz (CC BY-SA 4.0); synthetic only where a district has no cells.
+- Decision (2026-12-20): the claim is narrowed to PLANNING ("terrain-blind planning puts new towers in the wrong places and overstates what they cover"), because with real towers the existing-network population overstatement fell from 28 pp to 2.8 pp in Shimla (smaller than the plains' 6.3 pp) and is not robust across thresholds (-1.5 to +14.4 pp), while the planning gain holds everywhere (+12 to +21 pp Shimla, +0.4 to +2.0 pp plains). Report, README, demo script and study guide rewritten.
+## Findings (real OpenCelliD towers; one line per experiment)
+- Exp 1 (Shimla, k=15): greedy covers 455 k new people, k-means 418 k, random 245 k +- 63 k, highest point 83 k. Greedy leads at every k from 1 to 20.
+- Exp 2 (main claim): 15 Hata-planned sites claim ~100% but get 79.0% in Shimla (-21.0 pp); terrain-planned sites get 93.5% (+14.5 pp). Solan +5.6 pp, Kurukshetra plains +0.4 pp. Existing network: Hata overstates people covered by only 2.8 pp (Shimla), 0.1 (Solan), 6.3 (Kurukshetra), because hill errors go both ways (108 k Hata-only vs 78 k terrain-only people in Shimla; 0 terrain-only in the plains); covered AREA is overstated 13.6 / 13.3 / 7.0 pp. Suburban Hata: Shimla plan gain still +11.7 pp.
+- Exp 3: greedy is optimal for k <= 5 on a 30x30 km window and within 0.6-1.1% of the HiGHS ILP optimum on the full Shimla instance (150 candidates, 2,328 cell classes; k = 10/15/20); worst gap 4.8% (Kurukshetra). ILP 1-2 s.
+- Exp 4: per tower, pure Python 3.51 s, NumPy 0.52 s (6.7x), Numba 1 thread 29 ms (119x), 16 threads 5.1 ms (694x). The 408-site Shimla network takes ~2 s instead of ~24 min.
+- Exp 5: across thresholds -95/-100/-105 dBm and a 40 m mast, the Shimla terrain-planning gain is 12.4-21.5 pp (Kurukshetra 0.4-2.0 pp); 67-100% of greedy picks unchanged. Existing-network overstatement is NOT robust (-1.5 to +14.4 pp).
+- Exp 6 (Ookla 2025-Q3, real towers): tested-tile recall Hata / terrain: Shimla 75.5 / 72.2%, Solan 93.1 / 91.9%, Kurukshetra 85.8 / 81.5%. The terrain model is slightly more conservative; Ookla cannot rank the models (tests cluster where they agree).
 ## Future work
 - Phase 2: calibrate clutter_loss_db / offset_db / k_factor per region against Ookla through score_against_ookla, and test transfer between similar districts.
-- Real OpenCelliD towers split by operator (MNC); Deygout multi-edge diffraction; ESA WorldCover clutter; slope and road filter for candidates; uplink budget; 100 m final run.
+- Split the OpenCelliD network by operator (MNC); Deygout multi-edge diffraction; ESA WorldCover clutter; slope and road filter for candidates; uplink budget; 100 m final run.

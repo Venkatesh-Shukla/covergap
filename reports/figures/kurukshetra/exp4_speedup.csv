@@ -1,0 +1,8 @@
+implementation,seconds_per_tower,speedup_vs_python
+pure Python,3.980840,1.000000
+NumPy,0.483558,8.232393
+Numba 1 thr,0.028827,138.094925
+Numba 2 thr,0.018682,213.080733
+Numba 4 thr,0.012309,323.421524
+Numba 8 thr,0.007589,524.556764
+Numba 16 thr,0.004545,875.852219

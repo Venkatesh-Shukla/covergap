@@ -5,8 +5,10 @@ The website (Streamlit Community Cloud) ships only deploy_data/:
   india_pop_500m.tif    WorldPop 2020, 100 m block-summed to 500 m
 and reads elevation straight from the public Copernicus GLO-30 COGs on AWS over HTTP
 (range requests through GDAL /vsicurl/, using the COG overviews closest to the grid).
-Towers are synthetic (OpenCelliD needs a token). Every model step is the same code as the
-desktop pipeline (s01_build_layers): only where the rasters come from differs.
+Towers come from deploy_data/india_lte_cells.csv.gz (OpenCelliD India LTE cells, clustered
+into sites like the desktop pipeline); synthetic ones only where no cells exist. Every model
+step is the same code as the desktop pipeline (s01_build_layers): only where the rasters come
+from differs.
 """
 
 from __future__ import annotations
@@ -23,12 +25,13 @@ from covergap.config import DEPLOY_DIR, BBox, Config, load_params, region_slug
 from covergap.data.dem import DEM_DTYPE, fill_nodata
 from covergap.data.layers import save_layers
 from covergap.data.population import check_total, clean_counts, reproject_sum, total_inside_grid
-from covergap.data.towers import synthetic_sites
+from covergap.data.towers import cluster_sites, sites_from_clusters, synthetic_sites
 from covergap.grid import Grid
 from covergap.region import buffered_bbox, dem_tiles, region_epsg, tile_url
 
 DISTRICTS_FILE = DEPLOY_DIR / "districts.csv"
 POP_FILE = DEPLOY_DIR / "india_pop_500m.tif"
+CELLS_FILE = DEPLOY_DIR / "india_lte_cells.csv.gz"
 MAX_CELLS = 1_500_000      # keeps memory and build time sane on a 1-2 core free server
 RES_STEP_M = 50.0          # coarser grids for big districts go up in 50 m steps
 SYNTH_AREA_KM2 = 8100.0    # buffered area that gets towers.n_synthetic sites (Shimla-like)
@@ -140,6 +143,23 @@ def shipped_population(grid: Grid) -> tuple[np.ndarray, float]:
     return pop, change
 
 
+def real_sites(grid: Grid, cfg: Config) -> tuple[pd.DataFrame, str]:
+    """OpenCelliD LTE cells inside the grid, clustered into sites (empty frame if none)."""
+    if not CELLS_FILE.exists():
+        return pd.DataFrame(), "synthetic"
+    lon0, lat0, lon1, lat1 = grid_lonlat_bounds(grid)
+    cells = pd.read_csv(CELLS_FILE)
+    cells = cells[cells.lon.between(lon0, lon1) & cells.lat.between(lat0, lat1)]
+    x, y = grid._to_utm.transform(cells.lon.to_numpy(), cells.lat.to_numpy())
+    i, j = grid.xy_to_index(x, y)
+    keep = grid.in_bounds(i, j)
+    cells = cells.assign(x_m=x, y_m=y, radio=cfg.towers.radio)[keep].reset_index(drop=True)
+    if cells.empty:
+        return pd.DataFrame(), "synthetic"
+    labels = cluster_sites(cells.x_m.to_numpy(), cells.y_m.to_numpy(), cfg.towers.cluster_radius_m)
+    return sites_from_clusters(cells, labels, grid), "opencellid"
+
+
 def build_district(label: str, out_root: Path = DEPLOY_DIR, log: Log = print) -> str:
     """Build the layers of one district (a districts.csv label) into out_root/<slug>/.
 
@@ -168,17 +188,22 @@ def build_district(label: str, out_root: Path = DEPLOY_DIR, log: Log = print) ->
     log(f"elevation {np.nanmin(dem):,.0f} to {np.nanmax(dem):,.0f} m")
     pop, change = shipped_population(grid)
     log(f"population {pop.sum():,.0f} in the buffered area (total kept within {100 * change:.1f}%)")
-    # same site density as the prebuilt districts (n_synthetic per ~90 x 90 km buffered area)
-    area_km2 = grid.nx * grid.ny * res**2 / 1e6
-    n_sites = int(np.clip(round(base.towers.n_synthetic * area_km2 / SYNTH_AREA_KM2),
-                          base.towers.n_synthetic, 4 * base.towers.n_synthetic))
-    sites = synthetic_sites(grid, pop, n_sites, base.towers.synthetic_min_spacing_km,
-                            base.placement.seed)
-    log(f"{len(sites)} synthetic tower sites placed where people live")
+    sites, source = real_sites(grid, base)
+    if len(sites):
+        log(f"{len(sites)} tower sites from OpenCelliD LTE cells")
+    else:
+        # same site density as the prebuilt districts (n_synthetic per ~90 x 90 km buffered area)
+        area_km2 = grid.nx * grid.ny * res**2 / 1e6
+        n_sites = int(np.clip(round(base.towers.n_synthetic * area_km2 / SYNTH_AREA_KM2),
+                              base.towers.n_synthetic, 4 * base.towers.n_synthetic))
+        sites = synthetic_sites(grid, pop, n_sites, base.towers.synthetic_min_spacing_km,
+                                base.placement.seed)
+        source = "synthetic"
+        log(f"no OpenCelliD cells here: {len(sites)} synthetic tower sites placed where people live")
 
     out_dir = Path(out_root) / region_slug(name)
     meta = {"region": name, "config_file": "config.yaml", "pop_file": POP_FILE.name,
-            "pop_total_change": change, "towers_source": "synthetic", "n_sites": len(sites),
+            "pop_total_change": change, "towers_source": source, "n_sites": len(sites),
             "dem_source": "Copernicus GLO-30 (AWS COG, remote)", "built_on": "server"}
     save_layers(out_dir, grid, study, dem, pop, sites, meta)
     rec = {"region": {"name": name, "district": str(r["name"]), "bbox": list(study), "crs": "auto"},
