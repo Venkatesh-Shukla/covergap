@@ -15,7 +15,7 @@ can't see it. CoverGap works for any district, uses only open data and runs on a
 
 **1:30 Greedy picks (60 s).**
 
-- Run `streamlit run app/streamlit_app.py` and move the k slider 1 → 15. The sites appear in
+- Open the live app (https://covergap-nnrzbrmo5j95sfm4webj8x.streamlit.app/) or run `streamlit run app/streamlit_app.py`, and move the k slider 1 → 15. The sites appear in
   order with the people each one adds. Site 1 alone adds about 103 k people.
 - Mention that greedy is within 1% of the exact ILP optimum (Exp 3) and 1.9× better than
   random (Exp 1).

@@ -286,7 +286,8 @@ calibration (§8).
 - `src/covergap`: config + `load_params`, region/grid, data layers, propagation
   (pathloss, terrain, coverage), optimize, evaluate, viz, pipeline.
 - `scripts/s01..s05`: the pipeline stages.
-- `app/streamlit_app.py`: a what-if explorer (number of towers, threshold, planning model).
+- `app/streamlit_app.py`: a what-if explorer (number of towers, threshold, planning model),
+  live at https://covergap-nnrzbrmo5j95sfm4webj8x.streamlit.app/, where any of India's 735 districts can be built on the server.
 - 117 unit tests, all passing. They include the hand values above, agreement between the
   three kernels, CELF = greedy, ILP ≥ greedy ≥ (1 − 1/e)·ILP, Ookla tile maths and the
   params hook.

@@ -11,7 +11,7 @@ Placing the 15 towers with the terrain model reaches 93.5% (+14.5 pp).
 In Solan (lower hills) the gain is +5.6 pp; in the Kurukshetra plains only +0.4 pp. Terrain matters where
 there is terrain. Full write-up: [reports/report.md](reports/report.md).
 
-**Live demo:** _link goes here after deploying (see "Deploy the website" below)_. Pick a prepared
+**Live demo:** https://covergap-nnrzbrmo5j95sfm4webj8x.streamlit.app/. Pick a prepared
 district or build any of India's 735 districts in about a minute, straight from satellite data.
 
 **Highlights**
