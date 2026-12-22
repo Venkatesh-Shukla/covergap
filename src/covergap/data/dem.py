@@ -85,7 +85,7 @@ def reproject_to_grid(src: np.ndarray, src_transform, src_crs, grid: Grid) -> np
     # Worked example (test): a source whose height is 1000 + 100 * (lon - 77) m gives
     #   a grid cell centred at lon 77.25 a height of 1025 m (within 1 m).
     """
-    from rasterio.warp import reproject, Resampling
+    from rasterio.warp import Resampling, reproject
     dst = np.full(grid.shape, np.nan, dtype=DEM_DTYPE)
     reproject(source=src, destination=dst,
               src_transform=src_transform, src_crs=src_crs, src_nodata=np.nan,

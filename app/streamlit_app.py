@@ -184,10 +184,12 @@ distance, the same in every direction. In the plains that is roughly right. In t
 ridge between the tower and a village can block the signal completely, and a distance-only
 model never sees it.
 
-In **Shimla**, Hata says the existing towers reach **70%** of people; the terrain model says
-**42%**. Plan 15 new towers with Hata and it promises 99.7%, but those towers actually reach
-about **69%**. Planning the same 15 towers with terrain reaches **90%**. In the flat
-**Kurukshetra** plains, the two approaches differ by under 1 point.
+In **Shimla**, plan 15 new towers with Hata and it promises almost **100%** coverage, but the
+terrain model says those towers reach only **79%** of people. Planning the same 15 towers with
+terrain reaches **93.5%** (+14.5 points). In the flat **Kurukshetra** plains, the two plans
+differ by under 1 point. For today's network the two models' totals are close (53% vs 50%),
+because Hata's errors in the hills go both ways and cancel out; they do not cancel in *where*
+the coverage is, and that is what decides where new towers should go.
 """)
     st.markdown(
         '<p class="note">Comparisons between models on the same network, not a measurement '

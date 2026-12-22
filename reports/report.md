@@ -36,7 +36,7 @@ placement depends on.
   what terrain-blind planning gets wrong because of terrain from what is only a uniform range
   offset.
 - The engine is HPC-friendly: it is parallel, JIT-compiled with Numba, and caches path loss,
-  so a full district runs in about 1 s instead of about 13 min.
+  so a full district (408 Shimla sites) runs in about 2 s instead of about 24 min.
 - A stable calibration hook, `load_params()` + `score_against_ookla()`, lets parameters be
   learned from crowd-sourced measurements later (Phase 2) without changing the code.
 

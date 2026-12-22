@@ -764,15 +764,15 @@ A:
 > CoverGap computes the signal with the real terrain. For each tower and each 200-metre
 > cell, it traces the ground profile from open elevation data and finds the worst ridge
 > using knife-edge diffraction from ITU-R P.526. It adds ground reflection and clutter, and
-> compiles all of this with Numba so a whole district takes about a second.
+> compiles all of this with Numba so a whole district takes about two seconds.
 >
 > Then it overlays WorldPop population to count people without usable signal, and uses a
 > greedy max-coverage algorithm, which is within 1% of the exact optimum, to place new
 > towers.
 >
-> The result: in Shimla, Hata says the network covers 70% of people; the terrain model says
-> 42%. Towers planned with Hata reach 21 points fewer people than the same number planned
-> with terrain. In the flat Kurukshetra plains the difference is under 1 point. So terrain
-> matters exactly where there is terrain.
+> The result: in Shimla, 15 towers planned with Hata promise almost 100% coverage, but the
+> terrain model says they reach only 79% of people. Planning the same 15 towers with terrain
+> reaches 93.5%, a gain of 14.5 points. In the flat Kurukshetra plains the gain is under
+> 1 point. So terrain matters exactly where there is terrain.
 >
 > Everything is open data and works for any district."
