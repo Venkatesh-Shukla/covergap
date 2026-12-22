@@ -113,7 +113,7 @@ def remote_dem(grid: Grid, log: Log = print) -> np.ndarray:
                                resampling=Resampling.bilinear).astype(DEM_DTYPE)
                 if src.nodata is not None:
                     arr[arr == src.nodata] = np.nan
-                tr = src.window_transform(win) * src.window_transform(win).scale(
+                tr = src.window_transform(win) @ src.window_transform(win).scale(
                     win.width / out_shape[1], win.height / out_shape[0])
                 part = np.full(grid.shape, np.nan, dtype=DEM_DTYPE)
                 reproject(source=arr, destination=part, src_transform=tr, src_crs=src.crs,

@@ -111,7 +111,7 @@ def total_inside_grid(pop: np.ndarray, src_transform, grid: Grid) -> float:
     # Worked example (test): a source that lies entirely inside the grid -> pop.sum().
     """
     rows, cols = np.indices(pop.shape)
-    lon, lat = src_transform * (cols + 0.5, rows + 0.5)
+    lon, lat = src_transform @ (cols + 0.5, rows + 0.5)
     x, y = grid._to_utm.transform(lon, lat)
     i, j = grid.xy_to_index(x, y)
     return float(pop[grid.in_bounds(i, j)].sum())

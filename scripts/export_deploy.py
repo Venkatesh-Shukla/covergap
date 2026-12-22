@@ -63,7 +63,7 @@ def export_population(factor: int = POP_FACTOR) -> None:
     with rasterio.open(src_path) as src:
         ny, nx = src.height // factor, src.width // factor
         profile = dict(driver="GTiff", dtype="float32", count=1, width=nx, height=ny, crs=src.crs,
-                       transform=src.transform * src.transform.scale(factor, factor), nodata=None,
+                       transform=src.transform @ src.transform.scale(factor, factor), nodata=None,
                        compress="deflate", predictor=3, zlevel=9, tiled=True,
                        blockxsize=256, blockysize=256)
         out = np.zeros((ny, nx), dtype=np.float32)
